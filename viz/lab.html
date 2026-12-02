@@ -20,9 +20,9 @@ input[type=range]{vertical-align:middle}
 </div>
 <script>/*ENGINE*/</script><script>/*DRAW*/</script><script>/*GAME*/</script>
 <script>
-var P = /*PARAMS*/null, MODE = "/*MODE*/", D = AUVDraw, Eng = AUVEngine, GM = AUVGame, COL = D.COL;
+var R = /*DATA*/null, P = /*PARAMS*/null, MODE = "/*MODE*/", D = AUVDraw, Eng = AUVEngine, GM = AUVGame, COL = D.COL;
 var cv = document.getElementById('c'), ctx = cv.getContext('2d'), bar = document.getElementById('bar');
-var keys = {up:false, dn:false, neu:false}, speed = (MODE==='game') ? 3 : 2, paused = false;
+var ZMAX = 60, keys = {up:false, dn:false, neu:false}, speed = (MODE==='game') ? 5 : (MODE==='replay' ? 4 : 2), paused = false;
 var parts = D.makeParticles(70), PI = Math.PI, bubbles = [], i;
 for (i=0;i<60;i++) bubbles.push({x:Math.random(), y:Math.random(), s:0.3+Math.random()});
 function el(h){var d=document.createElement('span');d.innerHTML=h;return d;}
@@ -55,7 +55,7 @@ function startLevel(i){lvIdx=i;G=new GM.Game(Eng,P,GM.LEVELS[i]);trail=[];camZ=G
 var lvBtns=[];
 function feasible(L){var L2=Object.assign({},L,{budget:1e9}),g=new GM.Game(Eng,P,L2),n=0;while(!g.out&&n++<30000)g.step(0.05,GM.autopilot(g));return g.out==='won';}
 function gameBar(){GM.LEVELS.forEach(function(L,j){var ok=feasible(L);lvBtns.push(btn((j+1)+'. '+L.name+(ok?' \u2713':' \u2717'),function(){startLevel(j);}));lvBtns[j].title=ok?'Autopilot can finish this level with your vehicle':'Too hard for this vehicle (too slow vertically or cannot hover)';});
-  btn('Restart',function(){startLevel(lvIdx);});addSpeed([1,2,3,4]);
+  btn('Restart',function(){startLevel(lvIdx);});addSpeed([1,3,5,8,12]);
   btn('Pause (P)',function(){paused=!paused;});}
 function showEnd(){var o=document.getElementById('ov'),c=document.getElementById('ovc'),L=GM.LEVELS[lvIdx],E=G.E.y[4],st=G.stars(),s='';
   for(var k=0;k<3;k++)s+=k<st?'★':'☆';
@@ -139,9 +139,9 @@ var DS={sink:0,rise:0};
   DS.sink=Math.abs(F(-p.dVmax));DS.rise=Math.abs(F(p.dVmax));})();
 
 /* ======================================================================= LIVE LAB */
-var E=null, hist, accL=0, mission={on:false,target:50}, autoHold=false, holdT=30, tEnd=0, sampT=0;
+var accL=0, sampT=0;
 function labReset(){E=new Eng.Engine(P);E.reset(10,P.dVn,0,P.T0);hist={t:[0],z:[10],v:[0],E:[0],Pg:[P.P0/101325],Vg:[P.V0*1e6],dV:[P.dVn*1e6]};sampT=0;tgtCmd=P.dVn;}
-var tgtCmd=0, holdSl=null, holdLbl=null, hb=null;
+var holdSl=null, holdLbl=null, hb=null;
 function labBar(){labReset();btn('Reset',labReset);
   hb=btn('Auto depth-hold: OFF',function(b){autoHold=!autoHold;b.textContent='Auto depth-hold: '+(autoHold?'ON':'OFF');b.className=autoHold?'on':'';});
   bar.appendChild(el(' target '));holdSl=document.createElement('input');holdSl.type='range';holdSl.min=5;holdSl.max=58;holdSl.value=30;holdSl.oninput=function(){holdT=+holdSl.value;holdLbl.textContent=holdT+' m';};bar.appendChild(holdSl);
@@ -157,13 +157,13 @@ function drawLab(){
   var sn=E.snap(),W=1100,H=680,z=sn.z;
   ctx.fillStyle='#07111f';ctx.fillRect(0,0,W,H);
   // water column
-  var cx0=0,cw=300,top=14,bh=H-28,ppm=bh/62;function Y(d){return top+(d+1)*ppm;}
+  var cx0=0,cw=300,top=14,bh=H-28,ppm=bh/(ZMAX+2);function Y(d){return top+(d+1)*ppm;}
   var gr=ctx.createLinearGradient(0,top,0,top+bh);gr.addColorStop(0,D.waterColor(0));gr.addColorStop(1,D.waterColor(0.95));
   ctx.fillStyle=gr;D.rrect(ctx,8,top,cw,bh,10);ctx.fill();
   ctx.save();D.rrect(ctx,8,top,cw,bh,10);ctx.clip();
-  ctx.fillStyle='#4a3b2b';ctx.fillRect(8,Y(60),cw,top+bh-Y(60));
+  ctx.fillStyle='#4a3b2b';ctx.fillRect(8,Y(ZMAX),cw,top+bh-Y(ZMAX));
   ctx.fillStyle='#bfe6ff';ctx.fillRect(8,Y(0)-2,cw,3);
-  for(var d=0;d<=60;d+=10){ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.beginPath();ctx.moveTo(8,Y(d));ctx.lineTo(8+cw,Y(d));ctx.stroke();
+  for(var d=0;d<=ZMAX;d+=10){ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.beginPath();ctx.moveTo(8,Y(d));ctx.lineTo(8+cw,Y(d));ctx.stroke();
     D.txt(ctx,d+' m',14,Y(d)-7,11,'#fff','left');D.txt(ctx,(1+d*1025*9.81/101325).toFixed(1)+' atm',8+cw-8,Y(d)-7,11,'#ffd9a0','right');}
   if(autoHold){ctx.strokeStyle=COL.yellow;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(8,Y(holdT));ctx.lineTo(8+cw,Y(holdT));ctx.stroke();ctx.setLineDash([]);}
   for(i=0;i<bubbles.length;i++){var b=bubbles[i];ctx.fillStyle='rgba(255,255,255,0.2)';ctx.beginPath();ctx.arc(20+b.x*(cw-24),((b.y*bh-E.t*10*b.s)%bh+bh)%bh+top,1.5,0,2*PI);ctx.fill();}
@@ -176,7 +176,7 @@ function drawLab(){
   var pst={Vg:sn.Vg,Vmin:P.V0-P.dVmax,Vmax:P.V0+P.dVmax,Pg:sn.Pg,Pamb:sn.Pamb,Tg:sn.Tg,rate:E.deriv(E.y,tgtCmd)[2],motor:Math.abs(E.deriv(E.y,tgtCmd)[2])>1e-8,parts:parts,dVn:P.dVn};
   D.stepParticles(parts,1/60,sn.Tg,sn.Vg/P.V0);
   D.drawPiston(ctx,320,10,390,200,pst);D.drawBeaker(ctx,720,10,370,200,sn,P.Vbody);
-  var idx=hist.t.length-1;
+  var idx=(MODE==='replay')?RP.i:hist.t.length-1;
   D.drawChart(ctx,320,220,370,140,hist.t,hist.z,idx,COL.blue,'Depth','m',true);
   D.drawChart(ctx,720,220,370,140,hist.t,hist.v,idx,COL.green,'Velocity','m/s',true);
   D.drawChart(ctx,320,370,370,140,hist.t,hist.E,idx,COL.orange,'Electrical energy','J',false);
@@ -209,10 +209,25 @@ function drawHull(){var W=560,H=470;ctx.fillStyle='#0b1b33';ctx.fillRect(0,0,W,H
   D.txt(ctx,P.geom.shape+' hull, '+P.spikes.n+' spikes ('+P.spikes.pattern+')',W/2,20,15,COL.yellow,'center',true);
   D.txt(ctx,'Cutaway: the piston slides and the gas compresses and expands',W/2,H-30,12,COL.dim,'center');
   D.txt(ctx,'Spike tilt is measured from the flow (vertical). Yellow octagons = octagonal groups.',W/2,H-12,11,COL.dim,'center');}
+/* ======================================================================= REPLAY (Mission & Analysis) */
+var RP={t:0,i:0,y:[0]}, rpSl=null;
+function rpSnap(){var n=R.t.length,tt=RP.t,i=RP.i;if(i>n-2)i=n-2;if(i<0)i=0;while(i<n-2&&R.t[i+1]<tt)i++;while(i>0&&R.t[i]>tt)i--;RP.i=i;
+  var f=Eng.clamp((tt-R.t[i])/((R.t[i+1]-R.t[i])||1),0,1);function L(a){return a[i]+(a[i+1]-a[i])*f;}
+  return {z:L(R.z),v:L(R.v),dV:L(R.dV),Tg:L(R.Tg),E:L(R.E),Vg:L(R.Vg),Pg:L(R.Pg),Pamb:L(R.Pamb),Fb:L(R.Fb),Fd:L(R.Fd),W:L(R.W),a:L(R.a),Vdisp:L(R.V_disp),U:L(R.U),Wact:L(R.Wact),Wg:L(R.Wg),Q:L(R.Q),Wamb:0,Wfr:0};}
+function replayInit(){var n=R.t.length,zm=0,k;for(k=0;k<n;k++)zm=Math.max(zm,R.z[k]);ZMAX=Math.max(60,Math.ceil((zm+3)/10)*10);
+  hist={t:R.t,z:R.z,v:R.v,E:R.E,Pg:R.Pg.map(function(x){return x/101325;}),Vg:R.Vg.map(function(x){return x*1e6;}),dV:R.dV};
+  E={get t(){return RP.t;},snap:rpSnap,y:[0],deriv:function(){var i=RP.i,n2=R.t.length,j=Math.min(i+1,n2-1),dt=(R.t[j]-R.t[i])||1;return [0,0,(R.dV[j]-R.dV[i])/dt];}};
+  autoHold=true;holdT=R.target;tgtCmd=0;
+  btn('Restart',function(){RP.t=0;paused=false;});btn('Pause / Play',function(){paused=!paused;});addSpeed([1,2,4,8,16]);
+  bar.appendChild(el(' scrub '));rpSl=document.createElement('input');rpSl.type='range';rpSl.min=0;rpSl.max=1000;rpSl.value=0;rpSl.style.width='260px';
+  rpSl.oninput=function(){paused=true;RP.t=R.t[R.t.length-1]*rpSl.value/1000;};bar.appendChild(rpSl);
+  document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';}
 /* ======================================================================= main loop */
+var E, hist, autoHold=false, holdT=30, tgtCmd=0;
 function frame(ts){
   var dt=Math.min(0.05,(ts-last)/1000||0.016);last=ts;
-  if(!paused&&MODE!=='hull'){
+  if(MODE==='replay'){var tm=R.t[R.t.length-1];if(!paused&&RP.t<tm)RP.t=Math.min(tm,RP.t+dt*speed);if(!rpSl.matches(':active'))rpSl.value=1000*RP.t/tm;}
+  else if(!paused&&MODE!=='hull'){
     accum+=dt*speed;var h=0.02,guard=0;
     if(MODE==='game'){
       while(accum>=h&&guard++<40){G.step(h,manualInput());accum-=h;sampleGame();}
@@ -226,7 +241,7 @@ function frame(ts){
   requestAnimationFrame(frame);
 }
 var trT=0;function sampleGame(){trT+=0.02;if(trT>0.25){trT=0;trail.push([G.x,G.E.y[0]]);if(trail.length>160)trail.shift();}}
-if(MODE==='game'){gameBar();startLevel(0);}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=560;cv.height=470;}else labBar();
+if(MODE==='game'){gameBar();startLevel(0);}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=560;cv.height=470;}else if(MODE==='replay')replayInit();else labBar();
 requestAnimationFrame(frame);cv.focus();
 window.__dbg={keys:keys,get G(){return G;},get E(){return E;},setSpeed:setSpeed,startLevel:startLevel};
 </script></body></html>

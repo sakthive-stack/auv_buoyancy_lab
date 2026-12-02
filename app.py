@@ -115,7 +115,7 @@ def run_case(p):
     return res, summ
 
 
-KEYS = ["z", "v", "a", "dV", "E", "Tg", "Pg", "Vg", "Fb", "W", "Fd", "Pamb", "V_disp"]
+KEYS = ["z", "v", "a", "dV", "E", "Tg", "Pg", "Vg", "Fb", "W", "Fd", "Pamb", "V_disp", "U", "Wact", "Wg", "Q"]
 
 
 def resample(res, n=400):
@@ -390,8 +390,8 @@ with material(P["rho"]):
     DS = dive_summary(veh0, sp0, gas0)
 
 
-def embed(mode, height):
-    html = build_html(ENG, mode)
+def embed(mode, height, params=None, data=None):
+    html = build_html(params or ENG, mode, data)
     if hasattr(st, "iframe"):
         st.iframe(html, height=height)          # newer Streamlit
     else:
@@ -428,7 +428,9 @@ with tabs[2]:
             ss.cfg_used = dict(target=P["target"], mode=mode, limit=(limit if mode == "Mission" else None))
             ss.gas_V0 = P["V0"] * 1e-6
             ss.p_used = dict(P)
-            ss.idx, ss.playing = 0, False
+            with material(P["rho"]):
+                ss.eng_used = engine_params(*build(P))
+            ss.idx, ss.playing = len(ss.disp["t"]) - 1, False
     if mode == "Mission" and c4.button("Find best stroke"):
         best = None
         with st.spinner("Sweeping dive strokes..."):
@@ -448,8 +450,10 @@ with tabs[2]:
     else:
         res, d = ss.res, ss.disp
         n = len(d["t"])
-        i = st.slider("Time (scrub)", 0, n - 1, key="idx", label_visibility="collapsed")
-        show(scene(d, i, ss.p_used, ss.cfg_used["target"], ss.gas_V0), "scene")
+        rdata = {k: [float(x) for x in d[k]] for k in KEYS + ["t"]}
+        rdata["target"] = float(ss.cfg_used["target"])
+        embed("replay", 700, params=ss.eng_used, data=rdata)
+        i = st.slider("Scrub time for the numbers and graphs below", 0, n - 1, key="idx")
         m1, m2, m3, m4, m5, m6 = st.columns(6)
         m1.metric("Time", f"{d['t'][i]:.1f} s")
         m2.metric("Depth", f"{d['z'][i]:.2f} m")
