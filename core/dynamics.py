@@ -1,4 +1,4 @@
-﻿"""Vehicle depth dynamics with a gas-filled piston-cylinder.
+"""Vehicle depth dynamics with a gas-filled piston-cylinder.
 
 State: y = [z, v, dV, E, Tg, Wact, Wg, Q, Wamb]
   z    depth (m, down positive)          v    velocity (m/s, down positive)
@@ -20,7 +20,7 @@ from core.gas import GasConfig
 from core.spikes import spike_drag_area, spike_volume, spike_mass
 
 
-def simulate(veh, spikes, cmd, gas=None, z0=10.0, t_end=60.0, dV0=0.0,
+def simulate(veh, spikes, cmd, gas=None, z0=10.0, t_end=60.0, dV0=0.0, v0=0.0, Tg0=None,
              dV_max=30e-6, rate_max=5e-6, tau=1.0, eta=0.6,
              method="LSODA", rtol=1e-8, atol=1e-10):
     gas = gas or GasConfig()
@@ -49,11 +49,17 @@ def simulate(veh, spikes, cmd, gas=None, z0=10.0, t_end=60.0, dV0=0.0,
     surfaced.terminal = True
     surfaced.direction = -1
 
-    y0 = [z0, 0.0, dV0, 0.0, gas.T0, 0.0, 0.0, 0.0, 0.0]
+    y0 = [z0, v0, dV0, 0.0, gas.T0 if Tg0 is None else Tg0, 0.0, 0.0, 0.0, 0.0]
     sol = solve_ivp(rhs, (0.0, t_end), y0, method=method, rtol=rtol, atol=atol,
                     max_step=0.1, events=surfaced)
     Y = sol.y
     Vg = gas.V0 + Y[2]
-    return {"t": sol.t, "z": Y[0], "v": Y[1], "dV": Y[2], "E": Y[3],
+    z, v, dV = Y[0], Y[1], Y[2]
+    Fb = hs.RHO_SW * hs.G * (V_body + dV)
+    Fd = 0.5 * hs.RHO_SW * CdA * v * np.abs(v)
+    W = np.full_like(z, m * hs.G)
+    return {"t": sol.t, "z": z, "v": v, "dV": dV, "E": Y[3],
             "Tg": Y[4], "Pg": mg * th.R_GAS * Y[4] / Vg, "Vg": Vg,
-            "Wact": Y[5], "Wg": Y[6], "Q": Y[7], "Wamb": Y[8], "m_gas": mg}
+            "Wact": Y[5], "Wg": Y[6], "Q": Y[7], "Wamb": Y[8], "m_gas": mg,
+            "a": (W - Fb - Fd) / m_eff, "Fb": Fb, "Fd": Fd, "W": W,
+            "Pamb": hs.ambient_pressure(z), "V_disp": V_body + dV}
