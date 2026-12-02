@@ -1,4 +1,4 @@
-﻿"""Closed gas charge inside the piston-cylinder (fixed mass, ideal gas)."""
+"""Closed gas charge inside the piston-cylinder (fixed mass, ideal gas)."""
 from dataclasses import dataclass
 from core import thermo as th
 
@@ -10,6 +10,7 @@ class GasConfig:
     T0: float = 293.15        # K, initial gas temperature
     Tw: float = 293.15        # K, surrounding water temperature
     UA: float = 0.05          # W/K, heat-transfer conductance (0 = adiabatic)
+    p_fric: float = 0.0       # Pa, piston friction expressed as a pressure (force / area)
 
     @property
     def mass(self):

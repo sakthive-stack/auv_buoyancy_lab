@@ -10,6 +10,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+import streamlit.components.v1 as components
 
 import core.spikes as spk
 from core import hydrostatics as hs
@@ -19,7 +20,9 @@ from core.dynamics import simulate
 from core.gas import GasConfig
 from core.missions import dive_strategy, score
 from core.spikes import SpikeConfig, spike_drag_area, spike_mass, spike_wetted_area
-from core.vehicle import Vehicle
+from core.vehicle import Vehicle, SHAPES
+from core.export import engine_params, dive_summary
+from viz.build import build_html
 
 st.set_page_config(page_title="AUV Buoyancy Lab", layout="wide")
 BLUE, ORANGE, GREEN, RED, GRAY, YEL = "#00b4ff", "#ff8c1a", "#2ecc71", "#ff5c5c", "#8a8f98", "#ffd23f"
@@ -56,6 +59,8 @@ INFO = {
     "d_mm": ("vehicle diameter", "A bigger hull displaces more water and has more drag area."),
     "m_g": ("vehicle mass", "A heavier vehicle needs the piston to displace more water to reach neutral buoyancy."),
     "z0": ("start depth", "The start depth sets the initial water pressure and how far the vehicle has to travel."),
+    "shape": ("hull shape", "Same displaced volume, different drag: the compact capsule is streamlined (low Cd), the sphere is in between, and the torpedo moves broadside when it rises or sinks, so its drag is highest."),
+    "pattern": ("spike pattern", "Clusters and octagonal groups put spikes close together. Close spikes shield each other, so each one adds less drag, and there is bare hull between groups."),
     "strategy": ("operation", "Dive then hold, a depth-hold controller, or a fixed piston command."),
 }
 
@@ -79,10 +84,11 @@ def diff_text(pa, pb, keys=None):
 
 # ------------------------------------------------------------------ model glue
 def build(p):
-    veh = Vehicle(diameter=p["d_mm"] / 1000.0, mass=p["m_g"] / 1000.0)
+    veh = Vehicle(diameter=p["d_mm"] / 1000.0, mass=p["m_g"] / 1000.0, shape=p.get("shape", "sphere"))
     sp = SpikeConfig(n_spikes=p["n_sp"], length=p["L_mm"] / 1000.0, thickness=p["t_mm"] / 1000.0,
                      angle_deg=float(p["ang"]), curvature=p["curv"], alternating=p["alt"],
-                     hull_area=veh.hull_area)
+                     hull_area=veh.hull_area, pattern=p.get("pattern", "uniform"),
+                     cluster_size=p.get("csize", 5), cluster_radius=p.get("crad", 6.0) / 1000.0)
     gas = GasConfig(P0=p["P0"] * ATM, V0=p["V0"] * 1e-6, UA=p["UA"])
     return veh, sp, gas
 
@@ -126,6 +132,9 @@ st.sidebar.title("AUV Buoyancy Lab")
 mode = st.sidebar.radio("Mode", ["Free-Play", "Mission"])
 P = {}
 with st.sidebar.expander("Vehicle", expanded=False):
+    P["shape"] = st.selectbox("Hull shape (same volume)", list(SHAPES), index=0,
+                              format_func=lambda s: {"sphere": "Sphere", "capsule": "Compact capsule",
+                                                     "torpedo": "Torpedo"}[s])
     P["d_mm"] = st.slider("Diameter (mm)", 40, 150, 73)
     P["m_g"] = st.slider("Mass (g)", 100, 500, 200)
 with st.sidebar.expander("Spikes", expanded=True):
@@ -136,6 +145,14 @@ with st.sidebar.expander("Spikes", expanded=True):
     else:
         dens = st.slider("Density (spikes/m^2)", 0, 30000, 6000, step=100)
         P["n_sp"] = int(round(dens * _hull))
+    P["pattern"] = st.selectbox("Spike pattern", ["uniform", "clusters", "octagonal"],
+                                format_func=lambda s: {"uniform": "Evenly spread", "clusters": "Clusters (bare hull between)",
+                                                       "octagonal": "Octagonal groups"}[s])
+    P["csize"], P["crad"] = 5, 6.0
+    if P["pattern"] != "uniform":
+        if P["pattern"] == "clusters":
+            P["csize"] = st.slider("Spikes per cluster", 2, 12, 6)
+        P["crad"] = st.slider("Cluster footprint radius (mm)", 2.0, 15.0, 6.0, 0.5)
     P["L_mm"] = st.slider("Spike length (mm)", 1.0, 30.0, 10.0, 0.5)
     P["t_mm"] = st.slider("Spike thickness (mm)", 0.2, 5.0, 1.0, 0.1)
     P["ang"] = st.slider("Angle from flow (deg)", 0, 90, 45)
@@ -364,11 +381,44 @@ def fmt_t(x):
 # ------------------------------------------------------------------ tabs
 st.title("AUV Buoyancy Virtual Lab")
 st.caption("Piston-cylinder buoyancy engine for an underwater vehicle: gas, pressure, drag, and energy")
-tabs = st.tabs(["Simulator", "Compare", "Physics Lab", "Hull & Spikes"])
+tabs = st.tabs(["Pilot Game", "Live Lab", "Mission & Analysis", "Compare", "Physics Lab", "Hull & Spikes"])
 
-# ============================================================ SIMULATOR
+# ============================================================ PILOT GAME + LIVE LAB
+veh0, sp0, gas0 = build(P)
+with material(P["rho"]):
+    ENG = engine_params(veh0, sp0, gas0)
+    DS = dive_summary(veh0, sp0, gas0)
+
+
+def embed(mode, height):
+    html = build_html(ENG, mode)
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=height)          # newer Streamlit
+    else:
+        components.html(html, height=height, scrolling=False)
+
+
+if not DS["reachable"]:
+    st.warning(f"With this hull, spikes and mass, neutral buoyancy needs the piston at {DS['neutral_cm3']:.1f} cm\u00b3, "
+               "outside its \u00b130 cm\u00b3 stroke. The vehicle cannot hover: reduce spike mass or vehicle mass.")
+
 with tabs[0]:
-    c1, c2, c3, c4 = st.columns(4)
+    st.markdown("**Pilot the AUV through the rock gates.** The sub moves forward by itself. **You control depth only with the piston**: "
+                "extend it (\u2191 / W) to displace more water and rise, retract it (\u2193 / S) to sink, SPACE returns it to neutral. "
+                "Click the game once so it receives your keyboard. Your hull, spikes and gas settings from the sidebar are used.")
+    embed("game", 700)
+    st.caption(f"Your vehicle: terminal speed {DS['sink_speed']:.2f} m/s sinking and {DS['rise_speed']:.2f} m/s rising with the piston fully "
+               f"in/out. Spike drag area is {DS['spike_cda_cm2']:.2f} cm\u00b2 against {DS['hull_cda_cm2']:.2f} cm\u00b2 for the bare hull. "
+               "Gates are scaled up for play (the real vehicle is 7 cm); the levels with a green check can be completed by an autopilot with your vehicle.")
+
+with tabs[1]:
+    st.markdown("**Live lab:** fly the vehicle yourself or switch on the depth-hold controller. Watch the water pressure rise with depth, "
+                "the gas compress in the cylinder, buoyancy follow the displaced-water volume, and the P\u2013V point move with the piston.")
+    embed("lab", 700)
+
+# ============================================================ MISSION & ANALYSIS
+with tabs[2]:
+    c1, c2, c4 = st.columns([1, 1, 2])
     if c1.button("Run / Reset", type="primary"):
         with st.spinner("Simulating..."):
             ss.prev = ss.cur
@@ -379,10 +429,6 @@ with tabs[0]:
             ss.gas_V0 = P["V0"] * 1e-6
             ss.p_used = dict(P)
             ss.idx, ss.playing = 0, False
-    if c2.button("Play"):
-        ss.playing = True
-    if c3.button("Pause"):
-        ss.playing = False
     if mode == "Mission" and c4.button("Find best stroke"):
         best = None
         with st.spinner("Sweeping dive strokes..."):
@@ -402,10 +448,6 @@ with tabs[0]:
     else:
         res, d = ss.res, ss.disp
         n = len(d["t"])
-        if ss.playing:
-            ss.idx = min(ss.idx + 4, n - 1)
-            if ss.idx >= n - 1:
-                ss.playing = False
         i = st.slider("Time (scrub)", 0, n - 1, key="idx", label_visibility="collapsed")
         show(scene(d, i, ss.p_used, ss.cfg_used["target"], ss.gas_V0), "scene")
         m1, m2, m3, m4, m5, m6 = st.columns(6)
@@ -475,7 +517,7 @@ with tabs[0]:
                 st.warning("Gas temperature exceeded 100 C (strong compression with low heat transfer).")
 
 # ============================================================ COMPARE
-with tabs[1]:
+with tabs[3]:
     st.markdown("**Case A** is whatever is set in the sidebar. Choose what is different in **Case B**, then run both.")
     b1, b2, b3, b4 = st.columns(4)
     B = dict(P)
@@ -487,6 +529,9 @@ with tabs[1]:
     B["alt"] = b3.checkbox("B: alternating", value=P["alt"], key="b_alt")
     bm = b3.selectbox("B: material", list(MATERIALS), index=list(MATERIALS.values()).index(P["rho"]), key="b_mat")
     B["rho"] = MATERIALS[bm]
+    B["shape"] = b1.selectbox("B: hull shape", list(SHAPES), index=list(SHAPES).index(P["shape"]), key="b_shape")
+    B["pattern"] = b2.selectbox("B: spike pattern", ["uniform", "clusters", "octagonal"],
+                                index=["uniform", "clusters", "octagonal"].index(P["pattern"]), key="b_pat")
     B["UA"] = b4.slider("B: heat transfer UA", 0.0, 5.0, P["UA"], 0.01, key="b_ua")
     B["P0"] = b4.slider("B: gas pressure (atm)", 0.5, 5.0, P["P0"], 0.1, key="b_p0")
     B["stroke"] = b4.slider("B: dive stroke (cm^3)", -30.0, 30.0, P["stroke"], 0.5, key="b_st")
@@ -498,7 +543,7 @@ with tabs[1]:
     if ss.cmp is None:
         st.info("Press **Run comparison** to simulate A and B side by side.")
     elif ss.playing:
-        st.caption("Comparison graphs return when the Simulator animation is paused.")
+        st.caption("Press Run comparison first.")
     else:
         ra, sa, pa = ss.cmp["A"]
         rb, sb, pb = ss.cmp["B"]
@@ -558,15 +603,15 @@ with tabs[1]:
             ov("Tg", 1, "Gas temperature (K)", "K", "c_tg")
 
 # ============================================================ PHYSICS LAB
-with tabs[2]:
+with tabs[4]:
     if ss.res is None:
-        st.info("Run a simulation first (Simulator tab). This tab explains the physics behind it.")
+        st.info("Run a simulation first (Mission & Analysis tab). This tab explains the physics behind it.")
     elif ss.playing:
         st.caption("Physics graphs return when the Simulator animation is paused.")
     else:
         d, i = ss.disp, ss.idx
         t = d["t"]
-        st.markdown("Move the time slider in the Simulator tab to move the red markers.")
+        st.markdown("Move the time slider in the Mission & Analysis tab to move the red markers.")
         pl, pr_ = st.columns(2)
         with pl:
             zz = np.linspace(0, max(float(d["z"].max()) * 1.2, 60), 100)
@@ -603,20 +648,13 @@ with tabs[2]:
             "- **Gas:** the simulated gas follows the ideal curves: along the isotherm when heat transfer is high, steeper along the adiabat when it is low.")
 
 # ============================================================ HULL & SPIKES
-with tabs[3]:
+with tabs[5]:
     veh, sp, gas = build(P)
     left, right = st.columns([1.1, 1])
     with left:
-        f = make_subplots(rows=1, cols=1)
-        draw_hull(f, P, "x", "y", 1, 1, px_per_unit=150)
-        f.update_xaxes(range=[-1.9, 1.9], visible=False)
-        f.update_yaxes(range=[-1.9, 1.9], visible=False, scaleanchor="x", scaleratio=1)
-        f.add_annotation(x=0, y=1.8, text="flow direction \u2193 (angle is measured from the flow)", showarrow=False,
-                         font=dict(size=12, color=YEL))
-        f.update_layout(height=520, margin=dict(l=10, r=10, t=30, b=10))
-        show(f, "hull_fig")
+        embed("hull", 470)
         if P["n_sp"] > 40:
-            st.caption(f"Showing 40 of {P['n_sp']} spikes.")
+            st.caption(f"The picture shows at most 64 of your {P['n_sp']} spikes.")
     with right:
         with material(P["rho"]):
             cda_h = veh.cd_smooth * veh.frontal_area
@@ -649,6 +687,23 @@ with tabs[3]:
             f"- The spikes weigh **{m_s * 1000:.1f} g**, which moves the neutral piston position by "
             f"**{(dVn_s - dVn_0) * 1e6:+.1f} cm\u00b3**: the piston must travel that much farther to hold depth.")
     st.markdown("---")
+    st.subheader("How the spike layout changes performance")
+    rows = []
+    with material(P["rho"]):
+        for pat in ["uniform", "clusters", "octagonal"]:
+            cfg = SpikeConfig(n_spikes=P["n_sp"], length=P["L_mm"] / 1000.0, thickness=P["t_mm"] / 1000.0,
+                              angle_deg=float(P["ang"]), curvature=P["curv"], alternating=P["alt"],
+                              hull_area=veh.hull_area, pattern=pat, cluster_size=P["csize"],
+                              cluster_radius=P["crad"] / 1000.0)
+            ds = dive_summary(veh, cfg, gas)
+            rows.append([pat, f"{ds['spike_cda_cm2']:.2f}", f"{ds['total_cda_cm2']:.2f}", f"{cfg.coverage * 100:.0f}%",
+                         f"{cfg.local_density:,.0f}", f"{ds['sink_speed']:.3f}"])
+    st.dataframe(pd.DataFrame(rows, columns=["Pattern", "Spike Cd\u00b7A (cm\u00b2)", "Total Cd\u00b7A (cm\u00b2)",
+                                              "Hull covered", "Local density (/m\u00b2)", "Sink speed (m/s)"]),
+                 hide_index=True, width="stretch")
+    st.markdown("Same number, length, thickness and angle of spikes, laid out three ways. Packing spikes into clusters raises the *local* "
+                "density, so they shield each other and add less drag than the same spikes spread evenly (an engineering approximation; "
+                "see the report's assumptions). The dashed yellow octagons in the picture mark octagonal groups.")
     st.subheader("Hull model")
     up = st.file_uploader("Upload a picture of your 3D hull (optional)", type=["png", "jpg", "jpeg"])
     asset = next(iter(sorted(Path("assets").glob("hull*"))), None) if Path("assets").exists() else None
@@ -671,6 +726,4 @@ with st.expander("Modeling assumptions"):
 - The spike drawing is schematic (up to 40 spikes shown)
 """)
 
-if ss.playing:
-    time.sleep(0.05)
-    st.rerun()
+

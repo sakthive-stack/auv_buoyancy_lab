@@ -1,4 +1,4 @@
-﻿"""Mission logic: strategies and engineering-based scoring (no arbitrary points)."""
+"""Mission logic: strategies and engineering-based scoring (no arbitrary points)."""
 import numpy as np
 from core.control import neutral_dV
 

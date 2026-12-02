@@ -1,8 +1,8 @@
-﻿"""Ideal-gas, polytropic process, boundary work, and first-law helpers."""
+"""Ideal-gas, polytropic process, boundary work, and first-law helpers."""
 import numpy as np
 
 R_GAS = 287.0     # J/(kg K), air
-CV = 717.5        # J/(kg K)
+CV = 717.5        # J/(kg K)  (so that gamma = (cv + R)/cv = 1.4)
 GAMMA = 1.4
 
 

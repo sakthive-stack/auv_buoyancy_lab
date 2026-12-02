@@ -1,0 +1,232 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#07111f;color:#e8eef7;font-family:"Segoe UI",Arial,sans-serif;user-select:none}
+#wrap{position:relative;width:100%;max-width:1100px;margin:0 auto}
+canvas{width:100%;display:block;border-radius:12px;background:#0b1b33;outline:none}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 2px;font-size:13px}
+button,select{background:#14305a;color:#e8eef7;border:1px solid #2d5ba0;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+button:hover{background:#1d4580}button.on{background:#2ecc71;color:#06210f;border-color:#2ecc71;font-weight:bold}
+input[type=range]{vertical-align:middle}
+#ov{position:absolute;left:0;top:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;background:rgba(4,10,20,.72);border-radius:12px}
+#ov .card{background:#10233f;border:1px solid #3a6bb5;border-radius:14px;padding:22px 34px;text-align:center;max-width:520px}
+#ov h2{margin:0 0 8px;font-size:26px}#ov p{margin:6px 0;color:#c4d0e2}
+#pad{display:flex;gap:10px;margin-top:6px}#pad button{flex:1;padding:12px;font-size:15px}
+.hint{font-size:12px;color:#93a1b5;padding:2px 4px}
+</style></head><body><div id="wrap">
+<div id="bar"></div>
+<canvas id="c" width="1100" height="680" tabindex="0"></canvas>
+<div id="ov"><div class="card" id="ovc"></div></div>
+<div id="pad"><button id="bUp">▲ EXTEND piston (rise)</button><button id="bN">NEUTRAL</button><button id="bDn">▼ RETRACT piston (sink)</button></div>
+<div class="hint">Keys: ↑/W extend piston (more buoyancy), ↓/S retract (less buoyancy), SPACE piston to neutral, release = hold piston where it is.</div>
+</div>
+<script>/*ENGINE*/</script><script>/*DRAW*/</script><script>/*GAME*/</script>
+<script>
+var P = /*PARAMS*/null, MODE = "/*MODE*/", D = AUVDraw, Eng = AUVEngine, GM = AUVGame, COL = D.COL;
+var cv = document.getElementById('c'), ctx = cv.getContext('2d'), bar = document.getElementById('bar');
+var keys = {up:false, dn:false, neu:false}, speed = (MODE==='game') ? 3 : 2, paused = false;
+var parts = D.makeParticles(70), PI = Math.PI, bubbles = [], i;
+for (i=0;i<60;i++) bubbles.push({x:Math.random(), y:Math.random(), s:0.3+Math.random()});
+function el(h){var d=document.createElement('span');d.innerHTML=h;return d;}
+function btn(label, fn, cls){var b=document.createElement('button');b.textContent=label;b.onclick=function(){fn(b);cv.focus();};if(cls)b.className=cls;bar.appendChild(b);return b;}
+function setSpeed(s){speed=s;spBtns.forEach(function(b){b.b.className=(b.s===s)?'on':'';});}
+var spBtns=[];
+function addSpeed(list){bar.appendChild(el('Speed '));list.forEach(function(s){var b=btn(s+'x',function(){setSpeed(s);});spBtns.push({b:b,s:s});});setSpeed(speed);}
+
+/* ---------------- input ---------------- */
+window.addEventListener('keydown',function(e){var k=e.key;
+  if(k==='ArrowUp'||k==='w'||k==='W'){keys.up=true;e.preventDefault();}
+  else if(k==='ArrowDown'||k==='s'||k==='S'){keys.dn=true;e.preventDefault();}
+  else if(k===' '){keys.neu=true;e.preventDefault();}
+  else if(k==='p'||k==='P'){paused=!paused;}});
+window.addEventListener('keyup',function(e){var k=e.key;
+  if(k==='ArrowUp'||k==='w'||k==='W')keys.up=false;
+  else if(k==='ArrowDown'||k==='s'||k==='S')keys.dn=false;
+  else if(k===' ')keys.neu=false;});
+function hold(id,key){var b=document.getElementById(id);
+  ['mousedown','touchstart'].forEach(function(ev){b.addEventListener(ev,function(e){keys[key]=true;e.preventDefault();});});
+  ['mouseup','mouseleave','touchend'].forEach(function(ev){b.addEventListener(ev,function(){keys[key]=false;});});}
+hold('bUp','up');hold('bDn','dn');hold('bN','neu');
+function manualInput(){ if(keys.neu)return 'neutral'; if(keys.up&&!keys.dn)return 1; if(keys.dn&&!keys.up)return -1; return 0; }
+function shade(){ return 0; }
+
+/* ======================================================================= PILOT GAME */
+var G=null, lvIdx=0, accum=0, last=0, trail=[], camZ=30, best={};
+function startLevel(i){lvIdx=i;G=new GM.Game(Eng,P,GM.LEVELS[i]);trail=[];camZ=G.E.y[0];accum=0;document.getElementById('ov').style.display='none';
+  lvBtns.forEach(function(b,j){b.className=(j===i)?'on':'';});}
+var lvBtns=[];
+function feasible(L){var L2=Object.assign({},L,{budget:1e9}),g=new GM.Game(Eng,P,L2),n=0;while(!g.out&&n++<30000)g.step(0.05,GM.autopilot(g));return g.out==='won';}
+function gameBar(){GM.LEVELS.forEach(function(L,j){var ok=feasible(L);lvBtns.push(btn((j+1)+'. '+L.name+(ok?' \u2713':' \u2717'),function(){startLevel(j);}));lvBtns[j].title=ok?'Autopilot can finish this level with your vehicle':'Too hard for this vehicle (too slow vertically or cannot hover)';});
+  btn('Restart',function(){startLevel(lvIdx);});addSpeed([1,2,3,4]);
+  btn('Pause (P)',function(){paused=!paused;});}
+function showEnd(){var o=document.getElementById('ov'),c=document.getElementById('ovc'),L=GM.LEVELS[lvIdx],E=G.E.y[4],st=G.stars(),s='';
+  for(var k=0;k<3;k++)s+=k<st?'★':'☆';
+  var nxt=lvIdx<GM.LEVELS.length-1;
+  if(G.out==='won'){var key=lvIdx;if(!best[key]||E<best[key])best[key]=E;
+    c.innerHTML='<h2>Mission complete</h2><div style="font-size:42px;color:#ffd23f">'+s+'</div><p>Energy used: <b>'+E.toFixed(1)+' J</b> of '+L.budget+' J budget (best '+best[key].toFixed(1)+' J)</p><p>3 stars need under '+(0.6*L.budget).toFixed(0)+' J. Less piston motion = less electrical energy. Gliding at neutral is free.</p>';}
+  else c.innerHTML='<h2>'+(G.out==='crashed'?'Crashed':'Battery empty')+'</h2><p>You '+G.why+'.</p><p>Tip: the piston is rate-limited and the sub has inertia plus drag, so start your move early and press SPACE to level off.</p>';
+  var b1=document.createElement('button');b1.textContent='Retry';b1.onclick=function(){startLevel(lvIdx);cv.focus();};
+  c.appendChild(b1);
+  if(G.out==='won'&&nxt){var b2=document.createElement('button');b2.textContent='Next level';b2.style.marginLeft='8px';b2.onclick=function(){startLevel(lvIdx+1);cv.focus();};c.appendChild(b2);}
+  o.style.display='flex';}
+
+function drawGame(){
+  var W=1100,H=680,sceneH=470,ppm=16,sn=G.E.snap(),z=sn.z;
+  camZ+= (Math.min(Math.max(z,15),45)-camZ)*0.12;
+  function Y(d){return sceneH/2+(d-camZ)*ppm;}
+  var xOff=250-G.x*ppm;                          // world x -> screen x
+  var top=camZ-sceneH/2/ppm, bot=camZ+sceneH/2/ppm;
+  var gr=ctx.createLinearGradient(0,0,0,sceneH);
+  gr.addColorStop(0,D.waterColor(top/70));gr.addColorStop(1,D.waterColor(bot/70));
+  ctx.fillStyle=gr;ctx.fillRect(0,0,W,sceneH);
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,sceneH);ctx.clip();
+  // light rays near the surface
+  if(top<10){ctx.fillStyle='rgba(255,255,255,0.06)';for(i=0;i<6;i++){var rx=(i*220+ (G.t*20)%220);ctx.beginPath();ctx.moveTo(rx,Y(0));ctx.lineTo(rx+60,Y(0));ctx.lineTo(rx-40,Y(25));ctx.lineTo(rx-120,Y(25));ctx.fill();}}
+  // surface line
+  if(Y(0)>0){ctx.fillStyle='#bfe6ff';ctx.fillRect(0,Y(0)-3,W,3);ctx.fillStyle='rgba(180,225,255,0.35)';ctx.fillRect(0,0,W,Math.max(0,Y(0)-3));}
+  // seabed
+  if(Y(GM.SEABED)<sceneH){ctx.fillStyle='#4a3b2b';ctx.fillRect(0,Y(GM.SEABED),W,sceneH);ctx.fillStyle='#6b563e';ctx.fillRect(0,Y(GM.SEABED),W,5);}
+  // depth marks
+  ctx.font='11px Arial';ctx.textAlign='left';
+  for(var d=0;d<=60;d+=10){var yy=Y(d);if(yy>0&&yy<sceneH){ctx.strokeStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();
+    D.txt(ctx,d+' m  ('+(1+d*1025*9.81/101325).toFixed(1)+' atm)',8,yy-8,11,'rgba(255,255,255,0.65)','left');}}
+  // bubbles / plankton for motion cue
+  ctx.fillStyle='rgba(255,255,255,0.28)';
+  for(i=0;i<bubbles.length;i++){var b=bubbles[i];var bx=((b.x*W*1.5-G.x*ppm*0.6*b.s)%(W*1.5)+W*1.5)%(W*1.5)-100;
+    var by=((b.y*sceneH*1.4-G.t*14*b.s)%(sceneH*1.4)+sceneH*1.4)%(sceneH*1.4)-40;
+    ctx.beginPath();ctx.arc(bx,by,1.5+b.s*1.5,0,2*PI);ctx.fill();}
+  // obstacles
+  ctx.fillStyle='#3a3f4a';ctx.strokeStyle='#7d8798';ctx.lineWidth=2;
+  for(i=0;i<G.obst.length;i++){var o=G.obst[i],ox=xOff+o.x*ppm,ow=GM.PW*ppm,gt=Y(o.c-G.L.gap/2),gb=Y(o.c+G.L.gap/2);
+    if(ox>-ow&&ox<W){
+      ctx.fillStyle='#454b58';ctx.fillRect(ox,Y(0)-1000,ow,gt-(Y(0)-1000));ctx.fillRect(ox,gb,ow,Y(GM.SEABED)-gb);
+      ctx.fillStyle='#5b6373';ctx.fillRect(ox,gt-8,ow,8);ctx.fillRect(ox,gb,ow,8);
+      ctx.strokeStyle='rgba(255,210,63,0.55)';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(ox-6,Y(o.c));ctx.lineTo(ox+ow+6,Y(o.c));ctx.stroke();ctx.setLineDash([]);
+      D.txt(ctx,'gap '+(o.c-G.L.gap/2).toFixed(0)+'–'+(o.c+G.L.gap/2).toFixed(0)+' m',ox+ow/2,gt-18,11,'#ffd23f','center',true);}}
+  // finish line
+  var fx=xOff+G.endX*ppm;if(fx<W){ctx.fillStyle='rgba(46,204,113,0.5)';ctx.fillRect(fx,0,8,sceneH);D.txt(ctx,'FINISH',fx+14,30,16,COL.green,'left',true);}
+  // trail
+  ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=2;ctx.beginPath();
+  for(i=0;i<trail.length;i++){var tx=xOff+trail[i][0]*ppm,ty=Y(trail[i][1]);if(i===0)ctx.moveTo(tx,ty);else ctx.lineTo(tx,ty);}ctx.stroke();
+  // submarine
+  var k=D.fitScale(P.geom,P.spikes,HITR(ppm)*3.6,HITR(ppm)*3.6);
+  D.drawAUV(ctx,250,Y(z),{geom:P.geom,spikes:P.spikes,k:Math.min(k,ppm*0.9*0+k),nMax:36,glow:true,
+    cut:null});
+  ctx.strokeStyle='rgba(255,92,92,0.5)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(250,Y(z),GM.HIT_R*ppm,0,2*PI);ctx.stroke();
+  // vertical speed arrow
+  D.arrow(ctx,250+34,Y(z),250+34,Y(z)+sn.v*ppm*5,COL.yellow,3);
+  ctx.restore();
+  // HUD
+  D.panel(ctx,10,10,330,92,null);
+  D.txt(ctx,G.L.name+'  –  '+G.L.tip.split(':')[0],22,26,13,COL.yellow,'left',true);
+  D.txt(ctx,'depth '+z.toFixed(1)+' m    vertical speed '+sn.v.toFixed(2)+' m/s',22,46,13,COL.text,'left');
+  var pr=Math.min(1,G.x/G.endX);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(22,60,300,8);ctx.fillStyle=COL.green;ctx.fillRect(22,60,300*pr,8);
+  var ef=Math.min(1,sn.E/G.L.budget);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(22,78,300,10);ctx.fillStyle=ef>0.85?COL.red:(ef>0.6?COL.orange:COL.blue);ctx.fillRect(22,78,300*ef,10);
+  D.txt(ctx,'energy '+sn.E.toFixed(1)+' / '+G.L.budget+' J',26,83,10,'#fff','left',true);
+  // piston + beaker + coach
+  var pst={Vg:sn.Vg,Vmin:P.V0-P.dVmax,Vmax:P.V0+P.dVmax,Pg:sn.Pg,Pamb:sn.Pamb,Tg:sn.Tg,rate:G.E.deriv(G.E.y,G.target)[2],motor:Math.abs(G.E.deriv(G.E.y,G.target)[2])>1e-8,parts:parts,dVn:P.dVn};
+  D.stepParticles(parts,1/60,sn.Tg,sn.Vg/P.V0);
+  D.drawPiston(ctx,10,480,400,190,pst);
+  D.drawBeaker(ctx,420,480,330,190,sn,P.Vbody);
+  D.panel(ctx,760,480,330,190,'COACH');
+  wrapText(G.advice(),772,512,306,17,12.5);
+  D.txt(ctx,'Piston cmd: '+(G.target*1e6).toFixed(0)+' cm³',772,646,12,COL.dim,'left');
+  D.txt(ctx,'Terminal speed sink '+DS.sink.toFixed(2)+' / rise '+DS.rise.toFixed(2)+' m/s',772,662,11,COL.dim,'left');
+}
+function HITR(ppm){return GM.HIT_R*ppm;}
+function wrapText(s,x,y,w,lh,size){ctx.font=size+'px "Segoe UI",Arial';ctx.fillStyle=COL.text;ctx.textAlign='left';ctx.textBaseline='middle';
+  var words=s.split(' '),line='',n=0;for(var j=0;j<words.length;j++){var t=line+words[j]+' ';if(ctx.measureText(t).width>w&&line){ctx.fillText(line,x,y+n*lh);line=words[j]+' ';n++;}else line=t;}ctx.fillText(line,x,y+n*lh);}
+var DS={sink:0,rise:0};
+(function(){var p=P,F=function(dV){var f=p.m*9.81-1025*9.81*(p.Vbody+dV);return (f>=0?1:-1)*Math.sqrt(Math.abs(2*f/(1025*p.CdA)));};
+  DS.sink=Math.abs(F(-p.dVmax));DS.rise=Math.abs(F(p.dVmax));})();
+
+/* ======================================================================= LIVE LAB */
+var E=null, hist, accL=0, mission={on:false,target:50}, autoHold=false, holdT=30, tEnd=0, sampT=0;
+function labReset(){E=new Eng.Engine(P);E.reset(10,P.dVn,0,P.T0);hist={t:[0],z:[10],v:[0],E:[0],Pg:[P.P0/101325],Vg:[P.V0*1e6],dV:[P.dVn*1e6]};sampT=0;tgtCmd=P.dVn;}
+var tgtCmd=0, holdSl=null, holdLbl=null, hb=null;
+function labBar(){labReset();btn('Reset',labReset);
+  hb=btn('Auto depth-hold: OFF',function(b){autoHold=!autoHold;b.textContent='Auto depth-hold: '+(autoHold?'ON':'OFF');b.className=autoHold?'on':'';});
+  bar.appendChild(el(' target '));holdSl=document.createElement('input');holdSl.type='range';holdSl.min=5;holdSl.max=58;holdSl.value=30;holdSl.oninput=function(){holdT=+holdSl.value;holdLbl.textContent=holdT+' m';};bar.appendChild(holdSl);
+  holdLbl=el('30 m');bar.appendChild(holdLbl);addSpeed([1,2,4,8]);
+  btn('Pause (P)',function(){paused=!paused;});}
+function labControl(){
+  var y=E.y,z=y[0],v=y[1],dV=y[2],inp=manualInput();
+  if(inp==='neutral')tgtCmd=P.dVn;else if(inp>0)tgtCmd=P.dVmax;else if(inp<0)tgtCmd=-P.dVmax;
+  else if(!autoHold)tgtCmd=dV;
+  if(autoHold&&inp===0)tgtCmd=P.dVn+4e-6*(z-holdT)+4e-5*v;
+  return tgtCmd;}
+function drawLab(){
+  var sn=E.snap(),W=1100,H=680,z=sn.z;
+  ctx.fillStyle='#07111f';ctx.fillRect(0,0,W,H);
+  // water column
+  var cx0=0,cw=300,top=14,bh=H-28,ppm=bh/62;function Y(d){return top+(d+1)*ppm;}
+  var gr=ctx.createLinearGradient(0,top,0,top+bh);gr.addColorStop(0,D.waterColor(0));gr.addColorStop(1,D.waterColor(0.95));
+  ctx.fillStyle=gr;D.rrect(ctx,8,top,cw,bh,10);ctx.fill();
+  ctx.save();D.rrect(ctx,8,top,cw,bh,10);ctx.clip();
+  ctx.fillStyle='#4a3b2b';ctx.fillRect(8,Y(60),cw,top+bh-Y(60));
+  ctx.fillStyle='#bfe6ff';ctx.fillRect(8,Y(0)-2,cw,3);
+  for(var d=0;d<=60;d+=10){ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.beginPath();ctx.moveTo(8,Y(d));ctx.lineTo(8+cw,Y(d));ctx.stroke();
+    D.txt(ctx,d+' m',14,Y(d)-7,11,'#fff','left');D.txt(ctx,(1+d*1025*9.81/101325).toFixed(1)+' atm',8+cw-8,Y(d)-7,11,'#ffd9a0','right');}
+  if(autoHold){ctx.strokeStyle=COL.yellow;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(8,Y(holdT));ctx.lineTo(8+cw,Y(holdT));ctx.stroke();ctx.setLineDash([]);}
+  for(i=0;i<bubbles.length;i++){var b=bubbles[i];ctx.fillStyle='rgba(255,255,255,0.2)';ctx.beginPath();ctx.arc(20+b.x*(cw-24),((b.y*bh-E.t*10*b.s)%bh+bh)%bh+top,1.5,0,2*PI);ctx.fill();}
+  var k=D.fitScale(P.geom,P.spikes,100,100);
+  var sx=8+cw*0.42,sy=Y(z);
+  D.drawAUV(ctx,sx,sy,{geom:P.geom,spikes:P.spikes,k:k,nMax:40,glow:true,cut:null});
+  D.drawForces(ctx,sx,sy,50,sn,28);
+  ctx.restore();
+  // panels
+  var pst={Vg:sn.Vg,Vmin:P.V0-P.dVmax,Vmax:P.V0+P.dVmax,Pg:sn.Pg,Pamb:sn.Pamb,Tg:sn.Tg,rate:E.deriv(E.y,tgtCmd)[2],motor:Math.abs(E.deriv(E.y,tgtCmd)[2])>1e-8,parts:parts,dVn:P.dVn};
+  D.stepParticles(parts,1/60,sn.Tg,sn.Vg/P.V0);
+  D.drawPiston(ctx,320,10,390,200,pst);D.drawBeaker(ctx,720,10,370,200,sn,P.Vbody);
+  var idx=hist.t.length-1;
+  D.drawChart(ctx,320,220,370,140,hist.t,hist.z,idx,COL.blue,'Depth','m',true);
+  D.drawChart(ctx,720,220,370,140,hist.t,hist.v,idx,COL.green,'Velocity','m/s',true);
+  D.drawChart(ctx,320,370,370,140,hist.t,hist.E,idx,COL.orange,'Electrical energy','J',false);
+  // P-V diagram
+  var x=720,y=370,w=370,h=140;D.panel(ctx,x,y,w,h,null);D.txt(ctx,'Gas P–V (follows the piston)',x+10,y+11,11.5,COL.yellow,'left',true);
+  var vmin=(P.V0-P.dVmax)*1e6,vmax=(P.V0+P.dVmax)*1e6,pmax=7.5;
+  function PX(v){return x+34+(w-46)*(v-vmin)/(vmax-vmin);}function PY(p){return y+h-14-(h-38)*(p/pmax);}
+  ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.strokeRect(PX(vmin),PY(pmax),PX(vmax)-PX(vmin),PY(0)-PY(pmax));
+  ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.setLineDash([4,3]);ctx.beginPath();for(var vv=vmin;vv<=vmax;vv+=1){var pp=P.P0/101325*P.V0*1e6/vv;if(vv===vmin)ctx.moveTo(PX(vv),PY(pp));else ctx.lineTo(PX(vv),PY(pp));}ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle=COL.orange;ctx.lineWidth=2;ctx.beginPath();for(i=0;i<hist.Vg.length;i+=Math.max(1,Math.floor(hist.Vg.length/300))){if(i===0)ctx.moveTo(PX(hist.Vg[i]),PY(hist.Pg[i]));else ctx.lineTo(PX(hist.Vg[i]),PY(hist.Pg[i]));}ctx.stroke();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(PX(sn.Vg*1e6),PY(sn.Pg/101325),5,0,2*PI);ctx.fill();
+  D.txt(ctx,'V (cm³)',x+w/2,y+h-4,9.5,COL.dim,'center');D.txt(ctx,'P (atm)',x+4,y+26,9.5,COL.dim,'left');D.txt(ctx,'dashed = isothermal PV = const',x+w-8,y+26,9.5,COL.dim,'right');
+  // numbers + explanation
+  D.panel(ctx,320,520,770,150,'WHAT IS HAPPENING');
+  var net=sn.Fb-sn.W,msg;
+  if(sn.z<=0.05)msg='At the surface.';
+  else if(Math.abs(net)<0.03)msg='Neutral buoyancy: buoyancy ≈ weight, so net force ≈ 0 and the vehicle holds depth. Piston is at the neutral mark.';
+  else if(net>0)msg='Piston extended → displaced volume up → buoyancy ('+sn.Fb.toFixed(2)+' N) exceeds weight ('+sn.W.toFixed(2)+' N). Net upward force accelerates the vehicle until drag balances it.';
+  else msg='Piston retracted → displaced volume down → weight exceeds buoyancy. The vehicle sinks; deeper water pushes the gas harder ('+(sn.Pamb/101325).toFixed(2)+' atm), so the motor must work against ΔP.';
+  wrapText(msg,332,552,740,18,13);
+  D.txt(ctx,'t = '+E.t.toFixed(0)+' s   depth '+z.toFixed(1)+' m   v = '+sn.v.toFixed(3)+' m/s   a = '+sn.a.toFixed(3)+' m/s²   energy '+sn.E.toFixed(1)+' J',332,606,12.5,COL.text,'left');
+  D.txt(ctx,'Piston W_act '+sn.Wact.toFixed(1)+' J   gas work '+sn.Wg.toFixed(1)+' J   heat Q '+sn.Q.toFixed(2)+' J   ΔU '+sn.U.toFixed(2)+' J   (first law: ΔU = Q − W)',332,626,12,COL.dim,'left');
+  D.txt(ctx,'Hull: '+P.geom.shape+', spikes '+P.spikes.n+' ('+P.spikes.pattern+')  •  terminal speed sink '+DS.sink.toFixed(2)+' / rise '+DS.rise.toFixed(2)+' m/s',332,648,12,COL.dim,'left');
+}
+
+function drawHull(){var W=560,H=470;ctx.fillStyle='#0b1b33';ctx.fillRect(0,0,W,H);
+  var t=performance.now()/1000,frac=0.5+0.4*Math.sin(t*0.8),k=D.fitScale(P.geom,P.spikes,520,380);
+  D.stepParticles(parts,1/60,300,0.6);
+  D.drawAUV(ctx,W/2,H/2-6,{geom:P.geom,spikes:P.spikes,k:k,nMax:64,glow:true,parts:parts,cut:{frac:frac,pr:1-frac,T:293.15,motor:true}});
+  D.txt(ctx,P.geom.shape+' hull, '+P.spikes.n+' spikes ('+P.spikes.pattern+')',W/2,20,15,COL.yellow,'center',true);
+  D.txt(ctx,'Cutaway: the piston slides and the gas compresses and expands',W/2,H-30,12,COL.dim,'center');
+  D.txt(ctx,'Spike tilt is measured from the flow (vertical). Yellow octagons = octagonal groups.',W/2,H-12,11,COL.dim,'center');}
+/* ======================================================================= main loop */
+function frame(ts){
+  var dt=Math.min(0.05,(ts-last)/1000||0.016);last=ts;
+  if(!paused&&MODE!=='hull'){
+    accum+=dt*speed;var h=0.02,guard=0;
+    if(MODE==='game'){
+      while(accum>=h&&guard++<40){G.step(h,manualInput());accum-=h;sampleGame();}
+      if(G.out&&document.getElementById('ov').style.display!=='flex')showEnd();
+    }else{
+      while(accum>=h&&guard++<80){E.step(h,labControl());accum-=h;sampT+=h;
+        if(sampT>=0.1){sampT=0;var s=E.snap();hist.t.push(E.t);hist.z.push(s.z);hist.v.push(s.v);hist.E.push(s.E);hist.Pg.push(s.Pg/101325);hist.Vg.push(s.Vg*1e6);hist.dV.push(s.dV*1e6);if(hist.t.length>3000){for(var key in hist)hist[key].shift();}}}
+    }
+  }
+  if(MODE==='game')drawGame();else if(MODE==='hull')drawHull();else drawLab();
+  requestAnimationFrame(frame);
+}
+var trT=0;function sampleGame(){trT+=0.02;if(trT>0.25){trT=0;trail.push([G.x,G.E.y[0]]);if(trail.length>160)trail.shift();}}
+if(MODE==='game'){gameBar();startLevel(0);}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=560;cv.height=470;}else labBar();
+requestAnimationFrame(frame);cv.focus();
+window.__dbg={keys:keys,get G(){return G;},get E(){return E;},setSpeed:setSpeed,startLevel:startLevel};
+</script></body></html>

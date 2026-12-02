@@ -1,4 +1,4 @@
-﻿"""Depth controller: PD law on piston displacement.
+"""Depth controller: PD law on piston displacement.
 
 Sign convention: z positive down. If the vehicle is too deep (z > target),
 the piston extends (dV up) to add buoyancy.

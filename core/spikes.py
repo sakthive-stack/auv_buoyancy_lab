@@ -1,21 +1,28 @@
-﻿"""Hull spike geometry model.
+"""Hull spike geometry model.
 
 Angle convention: alpha is measured from the FLOW direction.
   alpha = 0   -> spike lies along the flow (lowest drag)
   alpha = 90  -> spike sticks out perpendicular to the flow (highest drag)
+
+Patterns: "uniform" (evenly spread), "clusters" (groups of `cluster_size` spikes packed
+inside a disc of radius `cluster_radius`, bare hull between groups), "octagonal"
+(groups of 8 spikes on an octagon of radius `cluster_radius`).
 
 ASSUMPTIONS (list these in your report):
   - Each spike is a thin cylinder of base diameter `thickness` and length `length`
   - Cross-flow principle: drag depends on the velocity component normal to the spike
   - Curved spikes reduce Cd by a curvature factor (0 = straight, 1 = fully curved)
   - Alternating pattern reduces wake interference between neighbours
-  - Crowding: dense spikes shield each other (shielding factor)
+  - Crowding: spikes shield each other. The shielding uses the LOCAL spike density, which is
+    higher inside a cluster than the hull-average density, so clustered spikes add less drag
+    per spike than evenly spread ones (an engineering approximation, not a textbook value).
 """
 from dataclasses import dataclass
+from typing import Optional
 import numpy as np
 
 CD_CYL = 1.0          # cross-flow drag coefficient of a cylinder
-RHO_SPIKE = 7800.0    # kg/m^3 (steel); change to your material
+RHO_SPIKE = 7800.0    # kg/m^3 (steel); may be overridden per config with `rho`
 
 
 @dataclass
@@ -27,11 +34,39 @@ class SpikeConfig:
     curvature: float = 0.0         # 0 = straight ... 1 = fully curved
     alternating: bool = False      # alternate angle +/- between neighbours
     hull_area: float = 0.0167      # m^2, hull surface area
+    rho: Optional[float] = None    # kg/m^3, spike material (None -> module RHO_SPIKE)
+    pattern: str = "uniform"       # uniform | clusters | octagonal
+    cluster_size: int = 5          # spikes per cluster (pattern "clusters")
+    cluster_radius: float = 0.006  # m, cluster footprint radius
 
     @property
     def density(self):
-        """Spikes per square metre of hull."""
+        """Spikes per square metre of hull (hull average)."""
         return self.n_spikes / self.hull_area
+
+    @property
+    def per_cluster(self):
+        return 8 if self.pattern == "octagonal" else max(1, int(self.cluster_size))
+
+    @property
+    def n_clusters(self):
+        if self.pattern == "uniform" or self.n_spikes <= 0:
+            return 0
+        return int(np.ceil(self.n_spikes / self.per_cluster))
+
+    @property
+    def local_density(self):
+        """Spikes per m^2 INSIDE a cluster (equals the hull average for 'uniform')."""
+        if self.pattern == "uniform":
+            return self.density
+        return self.per_cluster / (np.pi * self.cluster_radius ** 2)
+
+    @property
+    def coverage(self):
+        """Fraction of the hull covered by cluster footprints (1.0 for 'uniform')."""
+        if self.pattern == "uniform":
+            return 1.0
+        return float(min(1.0, self.n_clusters * np.pi * self.cluster_radius ** 2 / self.hull_area))
 
     @classmethod
     def from_density(cls, density, hull_area, **kw):
@@ -42,7 +77,8 @@ class SpikeConfig:
 
 def _shielding(cfg):
     """Crowding factor in (0, 1]: dense spikes shield each other."""
-    footprint = cfg.density * cfg.thickness * cfg.length
+    local = max(cfg.local_density, cfg.density)       # never less crowded than the average
+    footprint = local * cfg.thickness * cfg.length
     return 1.0 / (1.0 + 5.0 * footprint)
 
 
@@ -71,4 +107,5 @@ def spike_volume(cfg):
 
 
 def spike_mass(cfg):
-    return spike_volume(cfg) * RHO_SPIKE
+    rho = RHO_SPIKE if cfg.rho is None else cfg.rho
+    return spike_volume(cfg) * rho

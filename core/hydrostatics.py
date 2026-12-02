@@ -1,4 +1,4 @@
-﻿"""Hydrostatic pressure and buoyancy (seawater, constant density)."""
+"""Hydrostatic pressure and buoyancy (seawater, constant density)."""
 
 RHO_SW = 1025.0      # kg/m^3
 G = 9.81             # m/s^2
