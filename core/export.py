@@ -7,7 +7,18 @@ from core.spikes import SIDES, spike_drag_area, spike_mass, spike_volume, spike_
 from core.vehicle import SHAPES
 
 
-def engine_params(veh, sp, gas, eta=0.6, dV_max=30e-6, rate_max=5e-6, tau=1.0):
+def _cdax(veh):
+    """Horizontal drag area: the capsule moves broadside, the torpedo moves along its axis."""
+    import math
+    r, L = veh.radius, veh.length
+    if veh.shape == "capsule":
+        return 0.9 * (2 * r * L - (4 - math.pi) * r * r)
+    if veh.shape == "torpedo":
+        return 0.25 * math.pi * r * r
+    return 0.47 * math.pi * r * r
+
+
+def engine_params(veh, sp, gas, eta=0.6, dV_max=30e-6, rate_max=5e-6, tau=1.0, paint=None):
     m = veh.mass + spike_mass(sp)
     return {
         "m": m,
@@ -21,6 +32,10 @@ def engine_params(veh, sp, gas, eta=0.6, dV_max=30e-6, rate_max=5e-6, tau=1.0):
         "dVmax": dV_max, "rateMax": rate_max, "tau": tau, "eta": eta,
         "dVn": neutral_dV(veh, sp),
         "mSpk": spike_mass(sp),
+        "CdAx": _cdax(veh) + spike_drag_area(sp),
+        "thrust": {"hMax": 1.5, "vMax": 0.5, "kP": 2.2},
+        "paint": paint or {"hull": "#9aa6b5", "accent": "#ff9a3c", "spikes": "#e6ebf2", "light": "#4cc3ff",
+                           "stripe": "stripe", "name": "Aqua-1"},
         "geom": {"shape": veh.shape, "r": veh.radius, "L": veh.length,
                  "axial": bool(SHAPES[veh.shape][3]), "D": veh.diameter},
         "spikes": {"n": int(sp.n_spikes), "L": sp.length, "t": sp.thickness, "ang": sp.angle_deg,

@@ -1,30 +1,31 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Inter:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Poppins:wght@400;600;700&family=Inter:wght@400;500;600&display=swap");
 *{box-sizing:border-box}body{margin:0;background:#07111f;color:#e8eef7;font-family:Inter,Poppins,Inter,"Segoe UI",Arial,sans-serif;user-select:none}
 #wrap{position:relative;width:100%;max-width:1100px;margin:0 auto}
 canvas{width:100%;display:block;border-radius:12px;background:#0b1b33;outline:none}
 #bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 2px;font-size:13px}
-button,select{background:#14305a;color:#e8eef7;border:1px solid #2d5ba0;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+button,select{background:linear-gradient(#1a3d70,#12294d);color:#e8eef7;border:1px solid #2d5ba0;border-radius:999px;padding:6px 14px;font-size:13px;font-family:Fredoka,Poppins,Inter,sans-serif;cursor:pointer}
 button:hover{background:#1d4580}button.on{background:#2ecc71;color:#06210f;border-color:#2ecc71;font-weight:bold}
 input[type=range]{vertical-align:middle}
 #ov{position:absolute;left:0;top:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;background:rgba(4,10,20,.72);border-radius:12px}
 #ov .card{background:#10233f;border:1px solid #3a6bb5;border-radius:14px;padding:22px 34px;text-align:center;max-width:520px}
 #ov h2{margin:0 0 8px;font-size:26px}#ov p{margin:6px 0;color:#c4d0e2}
-#pad{display:flex;gap:10px;margin-top:6px}#pad button{flex:1;padding:12px;font-size:15px}
+#pad{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}#pad button{flex:1;min-width:120px;padding:11px;font-size:14px;border-radius:14px}#pad .th{background:linear-gradient(#0d5a6b,#0a3a47);border-color:#2bb7d6}#bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 2px;font-size:13px;font-family:Fredoka,Poppins,sans-serif}
 .hint{font-size:12px;color:#93a1b5;padding:2px 4px}
 </style></head><body><div id="wrap">
 <div id="bar"></div>
-<canvas id="c" width="1100" height="680" tabindex="0"></canvas>
+<div id="bar2"></div>
+<canvas id="c" width="1100" height="870" tabindex="0"></canvas>
 <div id="ov"><div class="card" id="ovc"></div></div>
-<div id="pad"><button id="bUp">▲ EXTEND piston (rise)</button><button id="bN">NEUTRAL</button><button id="bDn">▼ RETRACT piston (sink)</button></div>
-<div class="hint">Keys: ↑/W extend piston (more buoyancy), ↓/S retract (less buoyancy), SPACE piston to neutral, release = hold piston where it is.</div>
+<div id="pad"><button id="bUp">▲ EXTEND piston (rise)</button><button id="bN">NEUTRAL (space)</button><button id="bDn">▼ RETRACT piston (sink)</button><button id="bL" class="th">◀ thrust back (A)</button><button id="bR" class="th">thrust fwd (D) ▶</button><button id="bTU" class="th">⤒ vert. thruster up (Q)</button><button id="bTD" class="th">⤓ vert. thruster down (E)</button></div>
+<div class="hint">Piston: ↑/W extend (more buoyancy) · ↓/S retract · SPACE neutral. Thrusters: ←/A back · →/D forward · Q up · E down (they cost energy). H = auto depth-hold (click the water to set the depth) · F = sonar ping · G = auto-ping · T = trim to neutral · [ ] = trim ±2 g · P = pause.</div>
 </div>
-<script>/*ENGINE*/</script><script>/*DRAW*/</script><script>/*GAME*/</script>
+<script>/*ENGINE*/</script><script>/*DRAW*/</script><script>/*GAME*/</script><script>/*SCENE*/</script>
 <script>
-try{['600 14px Poppins','400 14px Inter','700 14px Poppins'].forEach(function(f){document.fonts.load(f);});}catch(e){}
-var FISH = null, R = /*DATA*/null, P = /*PARAMS*/null, MODE = "/*MODE*/", D = AUVDraw, Eng = AUVEngine, GM = AUVGame, COL = D.COL;
+try{['600 14px Poppins','400 14px Inter','700 14px Poppins','600 14px Fredoka','400 14px Fredoka'].forEach(function(f){document.fonts.load(f);});}catch(e){}
+var FISH = null, R = /*DATA*/null, P = /*PARAMS*/null, MODE = "/*MODE*/", D = AUVDraw, Eng = AUVEngine, GM = AUVGame, SC = AUVScene, COL = D.COL;
 var cv = document.getElementById('c'), ctx = cv.getContext('2d'), bar = document.getElementById('bar');
-var ZMAX = 60, keys = {up:false, dn:false, neu:false}, speed = (MODE==='game') ? 5 : (MODE==='replay' ? 4 : 2), paused = false;
+var ZMAX = 60, keys = {up:false, dn:false, neu:false, left:false, right:false, tup:false, tdn:false}, speed = (MODE==='game') ? 5 : (MODE==='replay' ? 4 : 2), paused = false;
 FISH = AUVDraw.makeFish(16);
 var parts = D.makeParticles(70), PI = Math.PI, bubbles = [], i;
 for (i=0;i<60;i++) bubbles.push({x:Math.random(), y:Math.random(), s:0.3+Math.random()});
@@ -35,108 +36,164 @@ var spBtns=[];
 function addSpeed(list){bar.appendChild(el('Speed '));list.forEach(function(s){var b=btn(s+'x',function(){setSpeed(s);});spBtns.push({b:b,s:s});});setSpeed(speed);}
 
 /* ---------------- input ---------------- */
-window.addEventListener('keydown',function(e){var k=e.key;
-  if(k==='ArrowUp'||k==='w'||k==='W'){keys.up=true;e.preventDefault();}
-  else if(k==='ArrowDown'||k==='s'||k==='S'){keys.dn=true;e.preventDefault();}
-  else if(k===' '){keys.neu=true;e.preventDefault();}
-  else if(k==='p'||k==='P'){paused=!paused;}});
-window.addEventListener('keyup',function(e){var k=e.key;
-  if(k==='ArrowUp'||k==='w'||k==='W')keys.up=false;
-  else if(k==='ArrowDown'||k==='s'||k==='S')keys.dn=false;
-  else if(k===' ')keys.neu=false;});
-function hold(id,key){var b=document.getElementById(id);
+var KM={ArrowUp:'up',w:'up',W:'up',ArrowDown:'dn',s:'dn',S:'dn',' ':'neu',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',q:'tup',Q:'tup',e:'tdn',E:'tdn'};
+window.addEventListener('keydown',function(e){var k=e.key,m=KM[k];
+  if(m){keys[m]=true;e.preventDefault();return;}
+  if(e.repeat)return;
+  if(k==='p'||k==='P')paused=!paused;
+  else if(MODE==='game'){
+    if(k==='h'||k==='H')toggleHold();
+    else if(k==='f'||k==='F'){G.ping();}
+    else if(k==='g'||k==='G')toggleAutoPing();
+    else if(k==='t'||k==='T')doAutoTrim();
+    else if(k==='['||k===']'){setTrimG(Math.max(-20,Math.min(20,Math.round(G.trim*1000)+(k===']'?2:-2))));}
+  }});
+window.addEventListener('keyup',function(e){var m=KM[e.key];if(m)keys[m]=false;});
+function hold(id,key){var b=document.getElementById(id);if(!b)return;
   ['mousedown','touchstart'].forEach(function(ev){b.addEventListener(ev,function(e){keys[key]=true;e.preventDefault();});});
   ['mouseup','mouseleave','touchend'].forEach(function(ev){b.addEventListener(ev,function(){keys[key]=false;});});}
-hold('bUp','up');hold('bDn','dn');hold('bN','neu');
+hold('bUp','up');hold('bDn','dn');hold('bN','neu');hold('bL','left');hold('bR','right');hold('bTU','tup');hold('bTD','tdn');
 function manualInput(){ if(keys.neu)return 'neutral'; if(keys.up&&!keys.dn)return 1; if(keys.dn&&!keys.up)return -1; return 0; }
+function thrustInput(){return {hx:(keys.right?1:0)-(keys.left?1:0),vz:(keys.tup?1:0)-(keys.tdn?1:0)};}
 function shade(){ return 0; }
 
 /* ======================================================================= PILOT GAME */
-var G=null, lvIdx=0, accum=0, last=0, trail=[], camZ=30, best={};
+var G=null, lvIdx=0, accum=0, last=0, trail=[], camZ=30, best={}, holdOn=false, holdZ=30, profile='normal', autoPing=false, gPpm=16, gSceneH=470;
+var lvBtns=[], holdBtn=null, apBtn=null, trimSl=null, trimLbl=null, tgtSl=null, tgtLbl=null, profBtns={}, dark=null, dctx=null;
 function startLevel(i){lvIdx=i;G=new GM.Game(Eng,P,GM.LEVELS[i]);trail=[];camZ=G.E.y[0];accum=0;document.getElementById('ov').style.display='none';
-  lvBtns.forEach(function(b,j){b.className=(j===i)?'on':'';});}
-var lvBtns=[];
-function feasible(L){var L2=Object.assign({},L,{budget:1e9}),g=new GM.Game(Eng,P,L2),n=0;while(!g.out&&n++<30000)g.step(0.05,GM.autopilot(g));return g.out==='won';}
-function gameBar(){GM.LEVELS.forEach(function(L,j){var ok=feasible(L);lvBtns.push(btn((j+1)+'. '+L.name+(ok?' \u2713':' \u2717'),function(){startLevel(j);}));lvBtns[j].title=ok?'Autopilot can finish this level with your vehicle':'Too hard for this vehicle (too slow vertically or cannot hover)';});
+  lvBtns.forEach(function(b,j){b.className=(j===i)?'on':'';});if(trimSl){trimSl.value=0;trimLbl.textContent='0 g';}
+  holdOn=false;if(holdBtn){holdBtn.className='';holdBtn.textContent='Depth-hold: OFF (H)';}holdZ=Math.round(G.E.y[0]);}
+function feasible(L){var L2=Object.assign({},L,{budget:1e9}),g=new GM.Game(Eng,P,L2),n=0;while(!g.out&&n++<40000)g.step(0.05,GM.autopilot(g));return g.out==='won';}
+function toggleHold(){holdOn=!holdOn;if(holdOn&&G)holdZ=Math.round(G.E.y[0]);holdBtn.className=holdOn?'on':'';holdBtn.textContent='Depth-hold: '+(holdOn?'ON':'OFF')+' (H)';tgtSl.value=holdZ;tgtLbl.textContent=holdZ+' m';}
+function toggleAutoPing(){autoPing=!autoPing;apBtn.className=autoPing?'on':'';apBtn.textContent='Auto-ping: '+(autoPing?'ON':'OFF')+' (G)';}
+function setTrimG(g){G.setTrim(g/1000);trimSl.value=g;trimLbl.textContent=(g>=0?'+':'')+g+' g';}
+function doAutoTrim(){var kg=G.autoTrim();var g=Math.max(-20,Math.min(20,Math.round(kg*1000)));setTrimG(g);}
+function setProfile(p){profile=p;for(var k in profBtns)profBtns[k].className=(k===p)?'on':'';}
+function bar2btn(label,fn,cls){var b=document.createElement('button');b.textContent=label;b.onclick=function(){fn(b);cv.focus();};if(cls)b.className=cls;document.getElementById('bar2').appendChild(b);return b;}
+function bar2add(h){document.getElementById('bar2').appendChild(el(h));}
+function gameBar(){
+  GM.LEVELS.forEach(function(L,j){var ok=feasible(L);lvBtns.push(btn((j+1)+'. '+L.name+(ok?' ✓':' ✗'),function(){startLevel(j);}));lvBtns[j].title=L.tag+' – '+(ok?'Autopilot can finish this level with your vehicle':'Too hard for this vehicle (too slow vertically or cannot hover)');});
   btn('Restart',function(){startLevel(lvIdx);});addSpeed([1,3,5,8,12]);
-  btn('Pause (P)',function(){paused=!paused;});}
-function showEnd(){var o=document.getElementById('ov'),c=document.getElementById('ovc'),L=GM.LEVELS[lvIdx],E=G.E.y[4],st=G.stars(),s='';
+  btn('Pause (P)',function(){paused=!paused;});
+  bar2add('⚖ Trim ');trimSl=document.createElement('input');trimSl.type='range';trimSl.min=-20;trimSl.max=20;trimSl.value=0;trimSl.style.width='120px';
+  trimSl.oninput=function(){setTrimG(+trimSl.value);};document.getElementById('bar2').appendChild(trimSl);trimLbl=el('0 g');document.getElementById('bar2').appendChild(trimLbl);
+  bar2btn('Trim to neutral (T)',doAutoTrim);
+  holdBtn=bar2btn('Depth-hold: OFF (H)',toggleHold);
+  bar2add(' target ');tgtSl=document.createElement('input');tgtSl.type='range';tgtSl.min=4;tgtSl.max=56;tgtSl.value=30;tgtSl.style.width='110px';
+  tgtSl.oninput=function(){holdZ=+tgtSl.value;tgtLbl.textContent=holdZ+' m';};document.getElementById('bar2').appendChild(tgtSl);tgtLbl=el('30 m');document.getElementById('bar2').appendChild(tgtLbl);
+  ['eco','normal','sport'].forEach(function(p){profBtns[p]=bar2btn(p.charAt(0).toUpperCase()+p.slice(1),function(){setProfile(p);});});setProfile('normal');
+  bar2btn('◎ Ping sonar (F)',function(){G.ping();});apBtn=bar2btn('Auto-ping: OFF (G)',toggleAutoPing);
+  cv.addEventListener('mousedown',function(e){if(MODE!=='game')return;var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*1100/r.width,my=(e.clientY-r.top)*870/r.height;
+    if(my<gSceneH&&mx>260){holdZ=Math.max(4,Math.min(56,Math.round(camZ+(my-gSceneH/2)/gPpm)));holdOn=true;holdBtn.className='on';holdBtn.textContent='Depth-hold: ON (H)';tgtSl.value=holdZ;tgtLbl.textContent=holdZ+' m';}});
+}
+function showEnd(){var o=document.getElementById('ov'),c=document.getElementById('ovc'),L=GM.LEVELS[lvIdx],E=G.energy(),st=G.stars(),s='';
   for(var k=0;k<3;k++)s+=k<st?'★':'☆';
   var nxt=lvIdx<GM.LEVELS.length-1;
   if(G.out==='won'){var key=lvIdx;if(!best[key]||E<best[key])best[key]=E;
-    c.innerHTML='<h2>Mission complete</h2><div style="font-size:42px;color:#ffd23f">'+s+'</div><p>Energy used: <b>'+E.toFixed(1)+' J</b> of '+L.budget+' J budget (best '+best[key].toFixed(1)+' J)</p><p>3 stars need under '+(0.6*L.budget).toFixed(0)+' J. Less piston motion = less electrical energy. Gliding at neutral is free.</p>';}
-  else c.innerHTML='<h2>'+(G.out==='crashed'?'Crashed':'Battery empty')+'</h2><p>You '+G.why+'.</p><p>Tip: the piston is rate-limited and the sub has inertia plus drag, so start your move early and press SPACE to level off.</p>';
+    c.innerHTML='<h2 style="font-family:Fredoka,Poppins,sans-serif">Mission complete!</h2><div style="font-size:42px;color:#ffd23f">'+s+'</div><p>Energy used: <b>'+E.toFixed(1)+' J</b> of '+L.budget+' J (best '+best[key].toFixed(1)+' J)'+(G.stings?' • '+G.stings+' jelly sting'+(G.stings>1?'s':'')+' (+8 J each)':'')+'</p><p>3 stars need under '+(0.6*L.budget).toFixed(0)+' J. Piston motion and thrusters cost electrical energy; gliding at neutral is free.</p>';}
+  else c.innerHTML='<h2 style="font-family:Fredoka,Poppins,sans-serif">'+(G.out==='crashed'?'Oh no!':'Battery empty')+'</h2><p>You '+G.why+'.</p><p>Tip: the piston is slow, so start moves early and press SPACE to level off. Try depth-hold (H) and the sonar (F).</p>';
   var b1=document.createElement('button');b1.textContent='Retry';b1.onclick=function(){startLevel(lvIdx);cv.focus();};
   c.appendChild(b1);
   if(G.out==='won'&&nxt){var b2=document.createElement('button');b2.textContent='Next level';b2.style.marginLeft='8px';b2.onclick=function(){startLevel(lvIdx+1);cv.focus();};c.appendChild(b2);}
   o.style.display='flex';}
 
+function gameInput(){var m=manualInput(),th=thrustInput();return {p:m,hx:th.hx,vz:th.vz,hold:holdOn,holdZ:holdZ,profile:profile,sonarAuto:autoPing};}
+
 function drawGame(){
-  var W=1100,H=680,sceneH=470,ppm=16,sn=G.E.snap(),z=sn.z;
-  camZ+= (Math.min(Math.max(z,15),45)-camZ)*0.12;
+  var W=1100,H=870,sceneH=470,ppm=16,sn=G.E.snap(),z=sn.z,L=G.L,now=G.t,dkr=L.dark;
+  camZ+= (Math.min(Math.max(z,15),45)-camZ)*0.12; gPpm=ppm; gSceneH=sceneH;
   function Y(d){return sceneH/2+(d-camZ)*ppm;}
   var xOff=250-G.x*ppm;                          // world x -> screen x
+  function X(wx){return xOff+wx*ppm;}
   var top=camZ-sceneH/2/ppm, bot=camZ+sceneH/2/ppm;
+  ctx.fillStyle='#07111f';ctx.fillRect(0,0,W,H);
   var gr=ctx.createLinearGradient(0,0,0,sceneH);
   gr.addColorStop(0,D.waterColor(top/70));gr.addColorStop(1,D.waterColor(bot/70));
   ctx.fillStyle=gr;ctx.fillRect(0,0,W,sceneH);
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,sceneH);ctx.clip();
-  // light rays near the surface
-  if(top<10){ctx.fillStyle='rgba(255,255,255,0.06)';for(i=0;i<6;i++){var rx=(i*220+ (G.t*20)%220);ctx.beginPath();ctx.moveTo(rx,Y(0));ctx.lineTo(rx+60,Y(0));ctx.lineTo(rx-40,Y(25));ctx.lineTo(rx-120,Y(25));ctx.fill();}}
-  // surface line
-  if(Y(0)>0){ctx.fillStyle='#bfe6ff';ctx.fillRect(0,Y(0)-3,W,3);ctx.fillStyle='rgba(180,225,255,0.35)';ctx.fillRect(0,0,W,Math.max(0,Y(0)-3));}
-  // seabed
-  if(Y(GM.SEABED)<sceneH){ctx.fillStyle='#4a3b2b';ctx.fillRect(0,Y(GM.SEABED),W,sceneH);ctx.fillStyle='#6b563e';ctx.fillRect(0,Y(GM.SEABED),W,5);}
-  // depth marks
-  ctx.font='11px Arial';ctx.textAlign='left';
+  if(top<10){ctx.fillStyle='rgba(255,255,255,0.06)';for(i=0;i<6;i++){var rx=(i*220+ (now*20)%220);ctx.beginPath();ctx.moveTo(rx,Y(0));ctx.lineTo(rx+60,Y(0));ctx.lineTo(rx-40,Y(25));ctx.lineTo(rx-120,Y(25));ctx.fill();}}
+  if(Y(0)>0){ctx.fillStyle='#bfe6ff';ctx.fillRect(0,Y(0)-3,W,3);ctx.fillStyle='rgba(180,225,255,0.35)';ctx.fillRect(0,0,W,Math.max(0,Y(0)-3));
+    ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=2;ctx.beginPath();for(var wx=0;wx<=W;wx+=8){var wy=Y(0)-3+Math.sin(wx*0.03+now*2)*2;if(wx===0)ctx.moveTo(wx,wy);else ctx.lineTo(wx,wy);}ctx.stroke();}
+  if(Y(GM.SEABED)<sceneH){ctx.fillStyle='#4a3b2b';ctx.fillRect(0,Y(GM.SEABED),W,sceneH);ctx.fillStyle='#6b563e';ctx.fillRect(0,Y(GM.SEABED),W,5);
+    for(i=0;i<14;i++){var kx=((i*150-G.x*ppm*0.95)%2100+2100)%2100-200;ctx.strokeStyle='rgba(60,170,90,0.8)';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(kx,Y(GM.SEABED));
+      ctx.quadraticCurveTo(kx+Math.sin(now*1.5+i)*10,Y(GM.SEABED)-28,kx+Math.sin(now*1.5+i+1)*14,Y(GM.SEABED)-56-(i%3)*10);ctx.stroke();}}
   for(var d=0;d<=60;d+=10){var yy=Y(d);if(yy>0&&yy<sceneH){ctx.strokeStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();
     D.txt(ctx,d+' m  ('+(1+d*1025*9.81/101325).toFixed(1)+' atm)',8,yy-8,11,'rgba(255,255,255,0.65)','left');}}
-  // bubbles / plankton for motion cue
   ctx.fillStyle='rgba(255,255,255,0.28)';
   for(i=0;i<bubbles.length;i++){var b=bubbles[i];var bx=((b.x*W*1.5-G.x*ppm*0.6*b.s)%(W*1.5)+W*1.5)%(W*1.5)-100;
-    var by=((b.y*sceneH*1.4-G.t*14*b.s)%(sceneH*1.4)+sceneH*1.4)%(sceneH*1.4)-40;
+    var by=((b.y*sceneH*1.4-now*14*b.s)%(sceneH*1.4)+sceneH*1.4)%(sceneH*1.4)-40;
     ctx.beginPath();ctx.arc(bx,by,1.5+b.s*1.5,0,2*PI);ctx.fill();}
-  // fish (parallax, behind the gates)
-  for(i=0;i<FISH.length;i++){var f=FISH[i],fw=1900,fpx=(((f.x*fw+f.dir*f.sp*G.t*ppm*0.7-G.x*ppm*0.55)%fw)+fw)%fw-350,fy=Y(4+f.z*52+Math.sin(G.t*0.7+f.ph)*0.8);
-    if(fy>-20&&fy<sceneH+20)D.drawFish(ctx,fpx,fy,f.size*ppm*0.62,f.hue,f.dir,G.t*5*f.sp+f.ph,0.92);}
-  // obstacles
-  ctx.fillStyle='#3a3f4a';ctx.strokeStyle='#7d8798';ctx.lineWidth=2;
-  for(i=0;i<G.obst.length;i++){var o=G.obst[i],ox=xOff+o.x*ppm,ow=GM.PW*ppm,gt=Y(o.c-G.L.gap/2),gb=Y(o.c+G.L.gap/2);
-    if(ox>-ow&&ox<W){
+  if(!dkr)for(i=0;i<FISH.length;i++){var f=FISH[i],fw=1900,fpx=(((f.x*fw+f.dir*f.sp*now*ppm*0.7-G.x*ppm*0.55)%fw)+fw)%fw-350,fy=Y(4+f.z*52+Math.sin(now*0.7+f.ph)*0.8);
+    if(fy>-20&&fy<sceneH+20)D.drawFish(ctx,fpx,fy,f.size*ppm*0.62,f.hue,f.dir,now*5*f.sp+f.ph,0.92);}
+  // hot vents
+  for(i=0;i<L.vents.length;i++){var vt=L.vents[i];if(X(vt.x1)>0&&X(vt.x0)<W)SC.vent(ctx,X(vt.x0),X(vt.x1),Y(GM.VENT_TOP),Y(GM.SEABED),now);}
+  // gates
+  for(i=0;i<L.gates.length;i++){var g=L.gates[i],ox=X(g.x),ow=GM.PW*ppm,ed=GM.edges(g,now);
+    if(ox>-ow-20&&ox<W+20){
+      var gt=Y(ed.top),gb=Y(ed.bot);
       ctx.fillStyle='#454b58';ctx.fillRect(ox,Y(0)-1000,ow,gt-(Y(0)-1000));ctx.fillRect(ox,gb,ow,Y(GM.SEABED)-gb);
       ctx.fillStyle='#5b6373';ctx.fillRect(ox,gt-8,ow,8);ctx.fillRect(ox,gb,ow,8);
-      ctx.strokeStyle='rgba(255,210,63,0.55)';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(ox-6,Y(o.c));ctx.lineTo(ox+ow+6,Y(o.c));ctx.stroke();ctx.setLineDash([]);
-      D.txt(ctx,'gap '+(o.c-G.L.gap/2).toFixed(0)+'–'+(o.c+G.L.gap/2).toFixed(0)+' m',ox+ow/2,gt-18,11,'#ffd23f','center',true);}}
+      if(g.robo){var wn=ed.lt>0.55*g.robo.amp;SC.roboSide(ctx,ox,gt,ow,ed.lt*ppm,1,now,wn);SC.roboSide(ctx,ox,gb,ow,ed.lb*ppm,-1,now,ed.lb>0.55*g.robo.amp);}
+      ctx.strokeStyle='rgba(255,210,63,0.55)';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(ox-6,Y(g.c));ctx.lineTo(ox+ow+6,Y(g.c));ctx.stroke();ctx.setLineDash([]);
+      D.txt(ctx,(g.robo?'⚠ ':'')+'gap '+(ed.top).toFixed(0)+'–'+(ed.bot).toFixed(0)+' m',ox+ow/2,gt-(g.robo?26:18),11,g.robo?'#ff8a5c':'#ffd23f','center',true);}}
+  // jellyfish
+  for(i=0;i<L.jellies.length;i++){var j=L.jellies[i],jx=X(j.x);if(jx>-60&&jx<W+60)SC.jelly(ctx,jx,Y(GM.jellyPos(j,now)),j.r*ppm,now,j.ph);}
   // finish line
-  var fx=xOff+G.endX*ppm;if(fx<W){ctx.fillStyle='rgba(46,204,113,0.5)';ctx.fillRect(fx,0,8,sceneH);D.txt(ctx,'FINISH',fx+14,30,16,COL.green,'left',true);}
+  var fx=X(L.endX);if(fx<W){ctx.fillStyle='rgba(46,204,113,0.5)';ctx.fillRect(fx,0,8,sceneH);D.bubble(ctx,'FINISH',fx+14,30,18,COL.green,'left');}
+  // shark + lunge lane
+  var sh=G.shark;
+  if(sh){
+    if(sh.state==='warn'||sh.state==='lunge'){ctx.fillStyle='rgba(255,60,60,'+(0.10+0.07*Math.sin(now*14))+')';ctx.fillRect(0,Y(sh.lockZ-GM.SHARK_R),W,2*GM.SHARK_R*ppm);
+      D.bubble(ctx,sh.state==='warn'?'LUNGE LANE – LEAVE THIS DEPTH!  '+Math.max(0,3-sh.timer).toFixed(1)+' s':'LUNGE!',W/2,Y(sh.lockZ)-GM.SHARK_R*ppm-12,16,'#ff7a7a','center');}
+    var shx=X(sh.x-2.5);
+    if(shx>-200&&shx<W+200)SC.shark(ctx,shx,Y(sh.z),11*ppm,sh.state,now,sh.state==='lunge'||sh.state==='warn');
+    else if(shx<=-200){D.bubble(ctx,'🦈 shark '+(G.x-sh.x).toFixed(0)+' m behind',14,sceneH-18,14,'#ff9a9a','left');}}
   // trail
   ctx.strokeStyle='rgba(255,255,255,0.25)';ctx.lineWidth=2;ctx.beginPath();
-  for(i=0;i<trail.length;i++){var tx=xOff+trail[i][0]*ppm,ty=Y(trail[i][1]);if(i===0)ctx.moveTo(tx,ty);else ctx.lineTo(tx,ty);}ctx.stroke();
-  // submarine
+  for(i=0;i<trail.length;i++){var tx=X(trail[i][0]),ty=Y(trail[i][1]);if(i===0)ctx.moveTo(tx,ty);else ctx.lineTo(tx,ty);}ctx.stroke();
+  // hold line
+  if(holdOn){ctx.strokeStyle='rgba(255,210,63,0.85)';ctx.lineWidth=1.5;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(0,Y(holdZ));ctx.lineTo(W,Y(holdZ));ctx.stroke();ctx.setLineDash([]);
+    D.bubble(ctx,'HOLD '+holdZ+' m  ['+profile+']',W-250,Y(holdZ)-10,13,COL.yellow,'left');}
+  // darkness (level 5): obstacles are only visible near the sub or around fresh sonar echoes
+  if(dkr){
+    if(!dark){dark=document.createElement('canvas');dark.width=W;dark.height=sceneH;dctx=dark.getContext('2d');}
+    dctx.globalCompositeOperation='source-over';dctx.fillStyle='rgba(0,2,10,0.95)';dctx.fillRect(0,0,W,sceneH);dctx.globalCompositeOperation='destination-out';
+    function hole(hx,hy,hr,a){var hg=dctx.createRadialGradient(hx,hy,hr*0.2,hx,hy,hr);hg.addColorStop(0,'rgba(0,0,0,'+a+')');hg.addColorStop(1,'rgba(0,0,0,0)');dctx.fillStyle=hg;dctx.beginPath();dctx.arc(hx,hy,hr,0,2*PI);dctx.fill();}
+    hole(250,Y(z),7.5*ppm,1);
+    for(i=0;i<G.sonar.echoes.length;i++){var ec=G.sonar.echoes[i],ea=Math.max(0,1-(now-ec.t)/5);hole(X(ec.x),Y(ec.z),5*ppm,ea);}
+    ctx.drawImage(dark,0,0);}
+  // sonar rings + echoes
+  SC.sonarRings(ctx,250,Y(z),G.sonar,now,ppm,GM.SONAR_C,GM.SONAR_RANGE);
+  SC.echoes(ctx,G.sonar,now,X,Y);
+  // submarine with paint and thruster jets
   var k=D.fitScale(P.geom,P.spikes,HITR(ppm)*3.6,HITR(ppm)*3.6);
-  D.drawAUV(ctx,250,Y(z),{geom:P.geom,spikes:P.spikes,k:Math.min(k,ppm*0.9*0+k),nMax:36,glow:true,
-    cut:null,detail:true});
+  D.drawAUV(ctx,250,Y(z),{geom:P.geom,spikes:P.spikes,k:k,nMax:36,glow:!dkr,cut:null,detail:true,paint:P.paint,thr:{Tx:G.thr.Tx,Tz:G.thr.Tz},tt:now});
   ctx.strokeStyle='rgba(255,92,92,0.5)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(250,Y(z),GM.HIT_R*ppm,0,2*PI);ctx.stroke();
-  // vertical speed arrow
   D.arrow(ctx,250+34,Y(z),250+34,Y(z)+sn.v*ppm*5,COL.yellow,3);
+  if(P.paint&&P.paint.name)D.bubble(ctx,P.paint.name,250,Y(z)-GM.HIT_R*ppm-14,14,'#fff','center');
+  if(G.flash>0){ctx.fillStyle='rgba(255,120,220,'+Math.min(0.4,G.flash)+')';ctx.fillRect(0,0,W,sceneH);D.bubble(ctx,'ZAP! thrusters offline',W/2,60,22,'#ffd0f0','center');}
   ctx.restore();
   // HUD
-  D.drawLogo(ctx,W-222,32,20,false);D.txt(ctx,'AUV BUOYANCY LAB',W-194,26,14,'#fff','left',true);D.txt(ctx,'Pilot Game',W-194,44,11,COL.dim,'left');
-  D.panel(ctx,10,10,330,92,null);
-  D.txt(ctx,G.L.name+'  –  '+G.L.tip.split(':')[0],22,26,13,COL.yellow,'left',true);
-  D.txt(ctx,'depth '+z.toFixed(1)+' m    vertical speed '+sn.v.toFixed(2)+' m/s',22,46,13,COL.text,'left');
-  var pr=Math.min(1,G.x/G.endX);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(22,60,300,8);ctx.fillStyle=COL.green;ctx.fillRect(22,60,300*pr,8);
-  var ef=Math.min(1,sn.E/G.L.budget);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(22,78,300,10);ctx.fillStyle=ef>0.85?COL.red:(ef>0.6?COL.orange:COL.blue);ctx.fillRect(22,78,300*ef,10);
-  D.txt(ctx,'energy '+sn.E.toFixed(1)+' / '+G.L.budget+' J',26,83,10,'#fff','left',true);
-  // piston + beaker + coach
-  var pst={Vg:sn.Vg,Vmin:P.V0-P.dVmax,Vmax:P.V0+P.dVmax,Pg:sn.Pg,Pamb:sn.Pamb,Tg:sn.Tg,rate:G.E.deriv(G.E.y,G.target)[2],motor:Math.abs(G.E.deriv(G.E.y,G.target)[2])>1e-8,parts:parts,dVn:P.dVn};
+  D.drawLogo(ctx,W-222,32,20,false);D.bubble(ctx,'AUV BUOYANCY LAB',W-194,26,15,'#fff','left');D.txt(ctx,'Pilot Game  •  '+L.tag,W-194,44,11,COL.dim,'left');
+  D.panel(ctx,10,10,330,100,null);
+  D.bubble(ctx,'Level '+(lvIdx+1)+': '+L.name,22,26,15,COL.yellow,'left');
+  D.txt(ctx,'depth '+z.toFixed(1)+' m   v '+sn.v.toFixed(2)+' m/s   '+G.vx.toFixed(2)+' m/s fwd',22,46,12.5,COL.text,'left');
+  var pr=Math.min(1,G.x/L.endX);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(22,60,300,8);ctx.fillStyle=COL.green;ctx.fillRect(22,60,300*pr,8);
+  var en=G.energy(),ef=Math.min(1,en/L.budget);ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(22,78,300,12);ctx.fillStyle=ef>0.85?COL.red:(ef>0.6?COL.orange:COL.blue);ctx.fillRect(22,78,300*ef,12);
+  D.txt(ctx,'battery used '+en.toFixed(1)+' / '+L.budget+' J   (thrusters '+G.Eth.toFixed(1)+' J'+(G.pen?', stings '+G.pen.toFixed(0):'')+')',26,84,10,'#fff','left',true);
+  D.txt(ctx,'“'+L.tip+'”',22,102,10.5,COL.dim,'left');
+  // row 2: piston, sonar, coach
+  var pst={Vg:sn.Vg,Vmin:P.V0-P.dVmax,Vmax:P.V0+P.dVmax,Pg:sn.Pg,Pamb:sn.Pamb,Tg:sn.Tg,rate:G.E.deriv(G.E.y,G.target)[2],motor:Math.abs(G.E.deriv(G.E.y,G.target)[2])>1e-8,parts:parts,dVn:G.p.dVn};
   D.stepParticles(parts,1/60,sn.Tg,sn.Vg/P.V0);
   D.drawPiston(ctx,10,480,400,190,pst);
-  D.drawBeaker(ctx,420,480,330,190,sn,P.Vbody);
+  SC.sonarPanel(ctx,420,480,330,190,G,GM.SONAR_RANGE,GM.SONAR_C);
   D.panel(ctx,760,480,330,190,'COACH');
   wrapText(G.advice(),772,512,306,17,12.5);
-  D.txt(ctx,'Piston cmd: '+(G.target*1e6).toFixed(0)+' cm³',772,646,12,COL.dim,'left');
+  D.txt(ctx,'Piston cmd: '+(G.target*1e6).toFixed(0)+' cm³   (neutral '+(G.p.dVn*1e6).toFixed(1)+')',772,646,12,COL.dim,'left');
   D.txt(ctx,'Terminal speed sink '+DS.sink.toFixed(2)+' / rise '+DS.rise.toFixed(2)+' m/s',772,662,11,COL.dim,'left');
+  // row 3: forces + balance beam (directly under the game)
+  SC.forcePanel(ctx,10,680,770,180,G);
+  SC.balance(ctx,790,680,300,180,G);
 }
 function HITR(ppm){return GM.HIT_R*ppm;}
 function wrapText(s,x,y,w,lh,size){ctx.font=size+'px Poppins,Inter,"Segoe UI",Arial';ctx.fillStyle=COL.text;ctx.textAlign='left';ctx.textBaseline='middle';
@@ -177,7 +234,7 @@ function drawLab(){
   for(i=0;i<FISH.length;i+=2){var f=FISH[i],fx=(((f.x*cw*1.8+f.dir*f.sp*E.t*9)%(cw*1.8))+cw*1.8)%(cw*1.8)-cw*0.4+8,fy=Y(3+f.z*54);D.drawFish(ctx,fx,fy,6+f.size*3.5,f.hue,f.dir,E.t*4+f.ph,0.85);}
   var k=D.fitScale(P.geom,P.spikes,100,100);
   var sx=8+cw*0.42,sy=Y(z);
-  D.drawAUV(ctx,sx,sy,{geom:P.geom,spikes:P.spikes,k:k,nMax:40,glow:true,cut:null,detail:true});
+  D.drawAUV(ctx,sx,sy,{geom:P.geom,spikes:P.spikes,k:k,nMax:40,glow:true,cut:null,detail:true,paint:P.paint});
   D.drawForces(ctx,sx,sy,50,sn,28);
   ctx.restore();
   // panels
@@ -221,7 +278,7 @@ function callout(px,py,tx,ty,label,sub){ctx.strokeStyle='rgba(255,210,63,0.8)';c
   D.txt(ctx,label,ox,ty-7,12.5,'#fff',al,true);if(sub)D.txt(ctx,sub,ox,ty+8,10.5,COL.dim,al);}
 function callout2(px,py,lx,ly,al,label,sub){ctx.strokeStyle='rgba(255,210,63,0.8)';ctx.lineWidth=1.3;var ex=lx+(al==='left'?170:-170);ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(ex,ly);ctx.stroke();
   ctx.fillStyle=COL.yellow;ctx.beginPath();ctx.arc(px,py,3.5,0,2*PI);ctx.fill();D.txt(ctx,label,lx,ly-8,12.5,'#fff',al,true);if(sub)D.txt(ctx,sub,lx,ly+8,10.5,COL.dim,al);}
-function drawHull(){var W=1100,H=600,t=performance.now()/1000,g=P.geom,S=P.spikes,i,j;
+function drawHull(){var W=1100,H=840,t=performance.now()/1000,g=P.geom,S=P.spikes,i,j;
   var bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#06182f');bg.addColorStop(1,'#0b2f52');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
   ctx.lineWidth=1;for(i=0;i<=W;i+=28){ctx.strokeStyle=(i%140===0)?'rgba(120,180,255,0.10)':'rgba(120,180,255,0.04)';ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,H);ctx.stroke();}
   for(i=0;i<=H;i+=28){ctx.strokeStyle=(i%140===0)?'rgba(120,180,255,0.10)':'rgba(120,180,255,0.04)';ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(W,i);ctx.stroke();}
@@ -234,7 +291,7 @@ function drawHull(){var W=1100,H=600,t=performance.now()/1000,g=P.geom,S=P.spike
   var cx=300,cy=272,k=D.fitScale(g,S,g.shape==='torpedo'?400:290,250),frac=0.5+0.4*Math.sin(t*0.8),vertical=(g.shape==='capsule'),Ls=S.n>0?S.L:0;
   var wpx=vertical?2*g.r*k:g.L*k,hpx=vertical?g.L*k:2*g.r*k;
   D.stepParticles(parts,1/60,300,0.6);
-  D.drawAUV(ctx,cx,cy,{geom:g,spikes:S,k:k,nMax:64,glow:true,parts:parts,detail:true,cut:{frac:frac,pr:1-frac,T:293.15,motor:true}});
+  D.drawAUV(ctx,cx,cy,{geom:g,spikes:S,k:k,nMax:64,glow:true,parts:parts,detail:true,paint:P.paint,cut:{frac:frac,pr:1-frac,T:293.15,motor:true}});
   var by=cy+hpx/2+Ls*k+34,lx=cx-wpx/2-Ls*k-34;
   dimLine(cx-wpx/2,by,cx+wpx/2,by,(vertical?2*g.r:g.L)*1000>0?((vertical?2*g.r:g.L)*1000).toFixed(0)+' mm':'',false);
   dimLine(lx,cy-hpx/2,lx,cy+hpx/2,((vertical?g.L:2*g.r)*1000).toFixed(0)+' mm',true);
@@ -268,7 +325,94 @@ function drawHull(){var W=1100,H=600,t=performance.now()/1000,g=P.geom,S=P.spike
   ctx.fillStyle='#8a93a3';D.rrect(ctx,sx+16,sy+150,Math.max(6,bw*P.CdAhull*1e4/tot),18,6);ctx.fill();
   var sw2=bw*P.CdAspk*1e4/tot;if(sw2>2){ctx.fillStyle=COL.orange;D.rrect(ctx,sx+16+bw*P.CdAhull*1e4/tot,sy+150,sw2,18,6);ctx.fill();}
   D.txt(ctx,'drag area: hull '+(P.CdAhull*1e4).toFixed(2)+' cm²  +  spikes '+(P.CdAspk*1e4).toFixed(2)+' cm²',sx+16,sy+184,11.5,COL.text,'left');
-  D.txt(ctx,'grey = hull, orange = spikes',sx+16,sy+204,10.5,COL.dim,'left');}
+  D.txt(ctx,'grey = hull, orange = spikes',sx+16,sy+204,10.5,COL.dim,'left');
+  drawFlow(t);}
+
+/* ---------- ballast / displacement flow animation (Hull Studio) ---------- */
+var hullS=0, hullAuto=true, hullTgt=0, hullLast=0, hullSl=null, flowP=[];
+for(i=0;i<46;i++)flowP.push({u:Math.random(),o:Math.random()});
+function drawFlow(t){
+  var dt=Math.min(0.05,Math.max(0,t-hullLast));hullLast=t;
+  var tgt=hullAuto?(Math.floor(t/7)%2?-24:24):hullTgt;
+  var ds=Math.max(-5*dt,Math.min(5*dt,tgt-hullS));hullS+=ds;var rate=dt>0?ds/dt:0;   // cm3/s, rate limited to 5
+  var x=22,y=606,w=640,h=224;D.panel(ctx,x,y,w,h,'BALLAST FLOW  (water leaving / entering the chamber)');
+  // chamber geometry
+  var cx0=x+60,cx1=x+330,cy0=y+46,cy1=y+118,L=cx1-cx0,fr=(hullS+30)/60;          // fr = 0 retracted .. 1 extended
+  var pX=cx0+L*0.06+L*0.86*fr;
+  ctx.fillStyle='rgba(8,14,26,0.9)';D.rrect(ctx,cx0-8,cy0-8,L+16,cy1-cy0+16,12);ctx.fill();ctx.strokeStyle='#cfd8e6';ctx.lineWidth=2;ctx.stroke();
+  // water in the chamber (between piston and port end)
+  var wg=ctx.createLinearGradient(0,cy0,0,cy1);wg.addColorStop(0,'rgba(60,160,255,0.85)');wg.addColorStop(1,'rgba(20,90,200,0.85)');
+  ctx.fillStyle=wg;ctx.fillRect(pX,cy0,cx1-pX,cy1-cy0);
+  // piston, rod and motor
+  ctx.fillStyle='#e8eef7';ctx.fillRect(pX-5,cy0-2,10,cy1-cy0+4);ctx.fillStyle='#8a97ab';ctx.fillRect(cx0-40,(cy0+cy1)/2-4,pX-cx0+36,8);
+  ctx.fillStyle='#3a4558';D.rrect(ctx,cx0-70,(cy0+cy1)/2-22,34,44,6);ctx.fill();D.txt(ctx,'motor',cx0-53,(cy0+cy1)/2+36,10,COL.dim,'center');
+  // port pipe and ocean mouth
+  ctx.fillStyle='rgba(8,14,26,0.9)';ctx.fillRect(cx1+8,(cy0+cy1)/2-12,60,24);ctx.strokeStyle='#cfd8e6';ctx.strokeRect(cx1+8,(cy0+cy1)/2-12,60,24);
+  var og=ctx.createLinearGradient(cx1+68,0,x+w-12,0);og.addColorStop(0,'rgba(30,110,200,0.55)');og.addColorStop(1,'rgba(10,60,140,0.25)');ctx.fillStyle=og;D.rrect(ctx,cx1+68,cy0-20,x+w-12-cx1-68,cy1-cy0+40,12);ctx.fill();
+  D.txt(ctx,'OCEAN',x+w-54,cy0-8,11,'#9fd8ff','center',true);D.txt(ctx,'PORT',cx1+38,cy0+10,10,COL.dim,'center');
+  // flowing particles (path: chamber -> pipe -> ocean). direction follows the piston motion
+  var my=(cy0+cy1)/2,spd=Math.abs(rate)/5,dir=rate>0?1:-1,i2;
+  for(i2=0;i2<flowP.length;i2++){var p=flowP[i2];
+    if(Math.abs(rate)>0.08)p.u=(p.u+dir*spd*dt*0.9+1)%1;
+    var ux=p.u,px,py,ins=(ux<0.5);
+    if(ins){var a=ux/0.5;px=pX+8+(cx1+8-pX-8)*a;py=cy0+8+(cy1-cy0-16)*p.o*(1-a)+(my)*a-my*a*0+0;py=(cy0+8+(cy1-cy0-16)*p.o)*(1-a)+my*a;}
+    else{var b=(ux-0.5)/0.5;px=cx1+8+(x+w-30-cx1-8)*b;py=my+(p.o-0.5)*(24+110*b*b);}
+    if(px<pX+4&&ins)continue;
+    ctx.fillStyle='rgba(190,235,255,'+(Math.abs(rate)>0.08?0.9:0.35)+')';ctx.beginPath();ctx.arc(px,py,2+(ins?0:1.2*(ux-0.5)),0,2*PI);ctx.fill();}
+  if(Math.abs(rate)>0.08){var ay=cy1+28;D.arrow(ctx,cx1+10+(dir>0?0:100),ay,cx1+10+(dir>0?100:0),ay,dir>0?COL.orange:COL.green,3);
+    D.txt(ctx,dir>0?'water pushed OUT (piston extends)':'water drawn IN (piston retracts)',cx1+60,ay+16,11.5,dir>0?COL.orange:COL.green,'center',true);}
+  else D.txt(ctx,'valve closed: piston holding',cx1+60,cy1+36,11.5,COL.dim,'center');
+  // chamber water bar
+  var wv=30-hullS;D.txt(ctx,'water in chamber: '+wv.toFixed(1)+' of 60 cm³',cx0-8,cy1+26,12,COL.text,'left',true);
+  ctx.fillStyle='rgba(255,255,255,0.1)';D.rrect(ctx,cx0-8,cy1+38,L+16,12,5);ctx.fill();ctx.fillStyle='#3da5ff';D.rrect(ctx,cx0-8,cy1+38,Math.max(4,(L+16)*wv/60),12,5);ctx.fill();
+  D.txt(ctx,'Model note: the simulator treats this as a displacement piston (V = Vbody + ΔV). A real ballast tank',x+14,y+h-26,10.5,COL.dim,'left');
+  D.txt(ctx,'would expel water and lose mass instead; the buoyancy effect ρgΔV is the same. Rate limit 5 cm³/s.',x+14,y+h-11,10.5,COL.dim,'left');
+  // readouts
+  var rx=668,ry=606,rw=414,rh=224;D.panel(ctx,rx,ry,rw,rh,'WHAT THE PISTON DOES TO BUOYANCY');
+  var dF=1025*9.81*hullS*1e-6,dm=1.025*hullS;
+  var rows=[['Piston position ΔV',(hullS>=0?'+':'')+hullS.toFixed(1)+' cm³'],['Flow rate',(rate>=0?'+':'')+rate.toFixed(2)+' cm³/s'],['Buoyancy change ρgΔV',(dF>=0?'+':'')+dF.toFixed(3)+' N'],['Equivalent water mass',(dm>=0?'':'')+Math.abs(dm).toFixed(1)+' g '+(dm>=0?'expelled':'taken in')],['Pressure to push against','ambient at depth 30 m: '+(1+30*1025*9.81/101325).toFixed(1)+' atm']];
+  rows.forEach(function(r,j){D.txt(ctx,r[0],rx+16,ry+46+j*26,12,COL.dim,'left');D.txt(ctx,r[1],rx+rw-16,ry+46+j*26,12.5,COL.text,'right',true);});
+  var bx=rx+16,bw=rw-32,by=ry+190;ctx.fillStyle='rgba(255,255,255,0.1)';D.rrect(ctx,bx,by,bw,14,6);ctx.fill();
+  var f2=(hullS+30)/60;ctx.fillStyle=hullS>=0?COL.green:COL.orange;D.rrect(ctx,bx,by,Math.max(6,bw*f2),14,6);ctx.fill();
+  D.txt(ctx,'← sinks (heavier)        neutral        rises (lighter) →',bx+bw/2,by+28,10.5,COL.dim,'center');
+}
+/* ======================================================================= HANGAR */
+var hgT=0;
+function drawHangar(){
+  var W=1100,H=620,t=performance.now()/1000,g=P.geom,S=P.spikes,PA=P.paint||{},i;
+  var bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0a3a66');bg.addColorStop(0.65,'#06223f');bg.addColorStop(1,'#041528');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // light beams
+  for(i=0;i<5;i++){ctx.fillStyle='rgba(180,230,255,0.05)';var bx0=100+i*210+Math.sin(t*0.4+i)*30;ctx.beginPath();ctx.moveTo(bx0,0);ctx.lineTo(bx0+70,0);ctx.lineTo(bx0+20,H);ctx.lineTo(bx0-120,H);ctx.fill();}
+  for(i=0;i<FISH.length;i++){var f=FISH[i],fx=(((f.x*1500+f.dir*f.sp*t*30)%1500)+1500)%1500-200,fy=50+f.z*420;D.drawFish(ctx,fx,fy,8+f.size*6,f.hue,f.dir,t*4+f.ph,0.5);}
+  for(i=0;i<bubbles.length;i++){var b=bubbles[i];ctx.fillStyle='rgba(255,255,255,0.18)';ctx.beginPath();ctx.arc(b.x*W,((b.y*H-t*22*b.s)%H+H)%H,1.5+b.s*1.5,0,2*PI);ctx.fill();}
+  // sea-floor with coral
+  ctx.fillStyle='#2a3a4a';ctx.fillRect(0,H-46,W,46);ctx.fillStyle='#3d5368';ctx.fillRect(0,H-46,W,5);
+  var cols=['#ff7aa8','#ffb84d','#7be0c3','#b08cff'];for(i=0;i<18;i++){var cx2=(i*67+20)%W;ctx.fillStyle=cols[i%4];ctx.beginPath();ctx.arc(cx2,H-46,10+(i%3)*5,PI,0);ctx.fill();ctx.fillRect(cx2-2,H-46-18-(i%4)*5,4,18+(i%4)*5);}
+  D.drawLogo(ctx,42,36,22,false);D.bubble(ctx,'HANGAR',74,28,22,'#fff','left');D.txt(ctx,'design your vehicle – colours carry over to the game, lab and hull views',74,50,12,COL.dim,'left');
+  // pedestal and sub
+  var cx=330,cy=290,k=D.fitScale(g,S,g.shape==='torpedo'?430:300,300),bob=Math.sin(t*1.3)*6;
+  var gg=ctx.createRadialGradient(cx,cy+190,10,cx,cy+190,230);gg.addColorStop(0,'rgba(120,220,255,0.35)');gg.addColorStop(1,'rgba(120,220,255,0)');ctx.fillStyle=gg;ctx.beginPath();ctx.ellipse(cx,cy+190,230,38,0,0,2*PI);ctx.fill();
+  var ph=Math.sin(t*0.9),thr={Tx:Math.max(0,ph)*1.2,Tz:Math.max(0,-ph)*0.4};
+  D.drawAUV(ctx,cx,cy+bob,{geom:g,spikes:S,k:k,nMax:72,glow:true,detail:true,paint:PA,thr:thr,tt:t});
+  // name plaque
+  var nm=PA.name||'AUV-1';D.rrect(ctx,cx-130,cy+170,260,44,22);ctx.fillStyle='rgba(8,20,38,0.85)';ctx.fill();ctx.strokeStyle=PA.accent||COL.yellow;ctx.lineWidth=3;ctx.stroke();D.bubble(ctx,nm,cx,cy+193,24,'#fff','center');
+  // paint swatches
+  var sw=[['Hull',PA.hull],['Accent',PA.accent],['Spikes',PA.spikes],['Lights',PA.light]],sx0=600;
+  D.panel(ctx,sx0,70,480,110,'PAINT');
+  sw.forEach(function(s,j){var px=sx0+54+j*112;ctx.fillStyle=s[1]||'#888';ctx.beginPath();ctx.arc(px,126,24,0,2*PI);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();D.txt(ctx,s[0],px,166,12,COL.text,'center',true);});
+  D.txt(ctx,'stripe style: '+(PA.stripe||'none'),sx0+240,89,12,COL.dim,'left');
+  // stat bars
+  D.panel(ctx,sx0,196,480,246,'VEHICLE STATS');
+  var cdx=P.CdAx*1e4,cda=P.CdA*1e4,Fv=[['Dive speed',Math.min(1,DS.sink/0.8),DS.sink.toFixed(2)+' m/s','#4cc3ff'],['Rise speed',Math.min(1,DS.rise/0.8),DS.rise.toFixed(2)+' m/s','#2ecc71'],
+    ['Cruise efficiency',Math.min(1,1.6/(1+cdx/10)),'drag area '+cdx.toFixed(1)+' cm²','#ffd23f'],['Vertical drag',Math.min(1,1.6/(1+cda/10)),cda.toFixed(1)+' cm²','#ff9a3c'],
+    ['Spike coverage',Math.min(1,S.cover*1.4),(S.cover*100).toFixed(0)+' % of hull','#ff6ba8']];
+  Fv.forEach(function(r,j){var yy=236+j*38;D.txt(ctx,r[0],sx0+18,yy,12.5,COL.text,'left',true);ctx.fillStyle='rgba(255,255,255,0.1)';D.rrect(ctx,sx0+150,yy-8,200,16,8);ctx.fill();ctx.fillStyle=r[3];D.rrect(ctx,sx0+150,yy-8,Math.max(10,200*r[1]),16,8);ctx.fill();D.txt(ctx,r[2],sx0+362,yy,11.5,COL.dim,'left');});
+  D.panel(ctx,sx0,456,480,100,'HULL');
+  D.txt(ctx,g.shape.toUpperCase()+' hull  •  '+S.n+' spikes ('+(PNAME[S.pattern]||S.pattern)+')  •  mass '+(P.m*1000).toFixed(0)+' g',sx0+18,492,13,COL.text,'left',true);
+  D.txt(ctx,'Pick colours in the controls above. Shape and spikes: sidebar.',sx0+18,520,11.5,COL.dim,'left');
+  D.txt(ctx,'Cosmetic colours do not change the physics; shape and spikes do.',sx0+18,540,11.5,COL.dim,'left');
+}
+
 /* ======================================================================= REPLAY (Mission & Analysis) */
 var RP={t:0,i:0,y:[0]}, rpSl=null;
 function rpSnap(){var n=R.t.length,tt=RP.t,i=RP.i;if(i>n-2)i=n-2;if(i<0)i=0;while(i<n-2&&R.t[i+1]<tt)i++;while(i>0&&R.t[i]>tt)i--;RP.i=i;
@@ -287,21 +431,27 @@ var E, hist, autoHold=false, holdT=30, tgtCmd=0;
 function frame(ts){
   var dt=Math.min(0.05,(ts-last)/1000||0.016);last=ts;
   if(MODE==='replay'){var tm=R.t[R.t.length-1];if(!paused&&RP.t<tm)RP.t=Math.min(tm,RP.t+dt*speed);if(!rpSl.matches(':active'))rpSl.value=1000*RP.t/tm;}
-  else if(!paused&&MODE!=='hull'){
+  else if(!paused&&MODE!=='hull'&&MODE!=='hangar'){
     accum+=dt*speed;var h=0.02,guard=0;
     if(MODE==='game'){
-      while(accum>=h&&guard++<40){G.step(h,manualInput());accum-=h;sampleGame();}
+      while(accum>=h&&guard++<40){G.step(h,gameInput());accum-=h;sampleGame();}
       if(G.out&&document.getElementById('ov').style.display!=='flex')showEnd();
     }else{
       while(accum>=h&&guard++<80){E.step(h,labControl());accum-=h;sampT+=h;
         if(sampT>=0.1){sampT=0;var s=E.snap();hist.t.push(E.t);hist.z.push(s.z);hist.v.push(s.v);hist.E.push(s.E);hist.Pg.push(s.Pg/101325);hist.Vg.push(s.Vg*1e6);hist.dV.push(s.dV*1e6);if(hist.t.length>3000){for(var key in hist)hist[key].shift();}}}
     }
   }
-  if(MODE==='game')drawGame();else if(MODE==='hull')drawHull();else drawLab();
+  if(MODE==='game')drawGame();else if(MODE==='hull')drawHull();else if(MODE==='hangar')drawHangar();else drawLab();
   requestAnimationFrame(frame);
 }
+function hullBar(){bar.appendChild(el('Ballast piston '));hullSl=document.createElement('input');hullSl.type='range';hullSl.min=-30;hullSl.max=30;hullSl.value=0;hullSl.style.width='260px';
+  hullSl.oninput=function(){hullAuto=false;hullTgt=+hullSl.value;ab.className='';ab.textContent='Auto-cycle: OFF';};bar.appendChild(hullSl);
+  var ab=btn('Auto-cycle: ON',function(b){hullAuto=!hullAuto;b.textContent='Auto-cycle: '+(hullAuto?'ON':'OFF');b.className=hullAuto?'on':'';});ab.className='on';}
 var trT=0;function sampleGame(){trT+=0.02;if(trT>0.25){trT=0;trail.push([G.x,G.E.y[0]]);if(trail.length>160)trail.shift();}}
-if(MODE==='game'){gameBar();startLevel(0);}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=600;}else if(MODE==='replay')replayInit();else labBar();
+if(MODE!=='game')document.getElementById('bar2').style.display='none';
+if(MODE==='lab'||MODE==='replay')cv.height=680;
+if(MODE==='game'){gameBar();startLevel(0);}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=840;hullBar();}
+else if(MODE==='hangar'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=620;}else if(MODE==='replay')replayInit();else labBar();
 requestAnimationFrame(frame);cv.focus();
 window.__dbg={keys:keys,get G(){return G;},get E(){return E;},setSpeed:setSpeed,startLevel:startLevel};
 </script></body></html>

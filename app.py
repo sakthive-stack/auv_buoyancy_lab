@@ -30,19 +30,36 @@ if hasattr(st, "logo"):
     st.logo(str(ASSETS / "logo_full.png"), icon_image=str(ASSETS / "logo.png"))
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Poppins:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
 html, body, .stApp, [data-testid="stSidebar"], .stMarkdown, p, label, input, textarea, select, button {
     font-family: 'Inter', 'Segoe UI', Arial, sans-serif !important; }
-h1, h2, h3, h4, [data-testid="stMetricValue"], .stTabs [data-baseweb="tab"] {
-    font-family: 'Poppins', 'Inter', 'Segoe UI', Arial, sans-serif !important; letter-spacing: -0.01em; }
-.stTabs [data-baseweb="tab"] { font-weight: 600; font-size: 0.98rem; }
-.hero h1 { margin: 0; font-size: 2.1rem; font-weight: 700;
+h1, h2, h3, h4, [data-testid="stMetricValue"], .stTabs [data-baseweb="tab"], [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {
+    font-family: 'Fredoka', 'Poppins', 'Inter', 'Segoe UI', Arial, sans-serif !important; letter-spacing: 0; }
+.stTabs [data-baseweb="tab"] { font-weight: 500; font-size: 1.08rem; padding: 10px 14px; border-radius: 14px 14px 0 0; }
+.stTabs [aria-selected="true"] { background: linear-gradient(180deg, rgba(76,195,255,0.22), rgba(76,195,255,0.02)); }
+.stApp { background: radial-gradient(1200px 500px at 85% -10%, rgba(0,140,220,0.18), transparent 60%), radial-gradient(900px 500px at 0% 0%, rgba(46,204,113,0.07), transparent 60%); }
+.bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.bubbles span { position: absolute; bottom: -40px; border-radius: 50%; border: 1.5px solid rgba(160,220,255,0.45);
+    background-color: rgba(120,200,255,0.10); opacity: 0.6; animation: rise linear infinite; }
+@keyframes rise { to { transform: translateY(-115vh) translateX(30px); opacity: 0.1; } }
+.swim { position: relative; height: 46px; overflow: hidden; margin: -4px 0 6px 0; }
+.swim svg { position: absolute; animation: swim linear infinite; }
+@keyframes swim { from { transform: translateX(-80px); } to { transform: translateX(110vw); } }
+.wave { height: 16px; margin: 0 0 6px 0; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='16' viewBox='0 0 80 16'><path d='M0 8 Q10 0 20 8 T40 8 T60 8 T80 8' fill='none' stroke='%234cc3ff' stroke-opacity='0.55' stroke-width='2.5' stroke-linecap='round'/></svg>") repeat-x; animation: waveslide 6s linear infinite; }
+@keyframes waveslide { to { background-position: 160px 0; } }
+.hero h1 { font-family: 'Fredoka', 'Poppins', sans-serif !important; }
+.tag { display:inline-block; padding: 2px 12px; border-radius: 999px; background: rgba(76,195,255,0.14); border: 1px solid rgba(76,195,255,0.35);
+    font-family: 'Fredoka', sans-serif; font-size: 0.85rem; margin-right: 6px; }
+.hero h1 { margin: 0; font-size: 2.4rem; font-weight: 600;
     background: linear-gradient(90deg, #4cc3ff, #2ecc71); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero p { margin: 2px 0 0 0; color: #93a1b5; font-size: 0.98rem; }
 [data-testid="stMetric"] { background: rgba(76,195,255,0.06); border: 1px solid rgba(76,195,255,0.18);
     border-radius: 12px; padding: 10px 14px; }
 </style>
 """, unsafe_allow_html=True)
+_bub = "".join(f'<span style="left:{(i * 53) % 100}%;width:{8 + (i * 7) % 22}px;height:{8 + (i * 7) % 22}px;'
+               f'animation-duration:{14 + (i * 5) % 17}s;animation-delay:-{(i * 3) % 19}s"></span>' for i in range(12))
+st.markdown(f'<div class="bubbles">{_bub}</div>', unsafe_allow_html=True)
 BLUE, ORANGE, GREEN, RED, GRAY, YEL = "#00b4ff", "#ff8c1a", "#2ecc71", "#ff5c5c", "#8a8f98", "#ffd23f"
 MATERIALS = {"Steel (7800 kg/m^3)": 7800.0, "Aluminum (2700 kg/m^3)": 2700.0,
              "Plastic (1200 kg/m^3)": 1200.0}
@@ -395,18 +412,35 @@ def fmt_t(x):
     return "not reached" if x is None else f"{x:.0f} s"
 
 
+# ------------------------------------------------------------------ paint (Hangar) - read before the engine params are built
+PAINT_DEFAULT = {"name": "AUV-1", "hull": "#9aa6b5", "accent": "#ff9a3c", "spikes": "#c8d3e0", "light": "#7be0ff", "stripe": "stripe"}
+for _k, _v in PAINT_DEFAULT.items():
+    st.session_state.setdefault("paint_" + _k, _v)
+PAINT = {k: st.session_state["paint_" + k] for k in PAINT_DEFAULT}
 # ------------------------------------------------------------------ tabs
 hc1, hc2 = st.columns([1, 9], vertical_alignment="center")
 hc1.image(str(ASSETS / "logo.png"), width=84)
 hc2.markdown('<div class="hero"><h1>AUV Buoyancy Virtual Lab</h1>'
              '<p>Piston-cylinder buoyancy engine for an underwater vehicle: gas, pressure, drag, and energy</p></div>',
              unsafe_allow_html=True)
-tabs = st.tabs(["Pilot Game", "Live Lab", "Mission & Analysis", "Compare", "Physics Lab", "Hull & Spikes"])
+
+
+def _fish(col, y, dur, delay, scale=1.0):
+    return (f'<svg style="top:{y}px;animation-duration:{dur}s;animation-delay:-{delay}s" width="{int(44 * scale)}" height="{int(26 * scale)}" viewBox="0 0 44 26">'
+            f'<path d="M3 13 L13 3 L13 23 Z" fill="{col}"/><ellipse cx="25" cy="13" rx="17" ry="10" fill="{col}"/>'
+            f'<ellipse cx="22" cy="9" rx="8" ry="3" fill="#fff" opacity="0.28"/>'
+            f'<circle cx="34" cy="11" r="3.2" fill="#fff"/><circle cx="35" cy="11" r="1.6" fill="#10233f"/></svg>')
+
+
+st.markdown('<div class="swim">' + _fish("#ffb347", 6, 26, 3) + _fish("#ff7aa8", 22, 34, 14, 0.8) + _fish("#7be0c3", 2, 42, 25, 1.1) + _fish("#8fb8ff", 18, 30, 9, 0.7)
+            + '</div><div class="wave"></div>', unsafe_allow_html=True)
+_t = st.tabs(["\U0001F3AE Pilot Game", "\U0001F3A8 Hangar", "\U0001F30A Live Lab", "\U0001F4CA Mission & Analysis", "\u2696\uFE0F Compare", "\U0001F52C Physics Lab", "\U0001F41A Hull & Spikes"])
+tabs = [_t[0], _t[2], _t[3], _t[4], _t[5], _t[6], _t[1]]       # keep the original indices; Hangar is tabs[6]
 
 # ============================================================ PILOT GAME + LIVE LAB
 veh0, sp0, gas0 = build(P)
 with material(P["rho"]):
-    ENG = engine_params(veh0, sp0, gas0)
+    ENG = engine_params(veh0, sp0, gas0, paint=PAINT)
     DS = dive_summary(veh0, sp0, gas0)
 
 
@@ -426,7 +460,7 @@ with tabs[0]:
     st.markdown("**Pilot the AUV through the rock gates.** The sub moves forward by itself. **You control depth only with the piston**: "
                 "extend it (\u2191 / W) to displace more water and rise, retract it (\u2193 / S) to sink, SPACE returns it to neutral. "
                 "Click the game once so it receives your keyboard. Your hull, spikes and gas settings from the sidebar are used.")
-    embed("game", 700)
+    embed("game", 1170)
     st.caption(f"Your vehicle: terminal speed {DS['sink_speed']:.2f} m/s sinking and {DS['rise_speed']:.2f} m/s rising with the piston fully "
                f"in/out. Spike drag area is {DS['spike_cda_cm2']:.2f} cm\u00b2 against {DS['hull_cda_cm2']:.2f} cm\u00b2 for the bare hull. "
                "Gates are scaled up for play (the real vehicle is 7 cm); the levels with a green check can be completed by an autopilot with your vehicle.")
@@ -434,7 +468,7 @@ with tabs[0]:
 with tabs[1]:
     st.markdown("**Live lab:** fly the vehicle yourself or switch on the depth-hold controller. Watch the water pressure rise with depth, "
                 "the gas compress in the cylinder, buoyancy follow the displaced-water volume, and the P\u2013V point move with the piston.")
-    embed("lab", 700)
+    embed("lab", 815)
 
 # ============================================================ MISSION & ANALYSIS
 with tabs[2]:
@@ -674,7 +708,7 @@ with tabs[4]:
 # ============================================================ HULL & SPIKES
 with tabs[5]:
     veh, sp, gas = build(P)
-    embed("hull", 545)
+    embed("hull", 855)
     if P["n_sp"] > 64:
         st.caption(f"The picture shows at most 64 of your {P['n_sp']} spikes.")
     right = st.container()
@@ -749,4 +783,25 @@ with st.expander("Modeling assumptions"):
 - The spike drawing is schematic (up to 40 spikes shown)
 """)
 
+# ============================================================ HANGAR
+with tabs[6]:
+    st.markdown("**Hangar:** paint and name your vehicle. Colours show up live below and carry over into the Pilot Game, Live Lab and Hull Studio. "
+                "Colours are cosmetic; the hull shape, spike pattern and spike count (sidebar) are what change the physics.")
+    hc = st.columns([2.2, 1, 1, 1, 1, 1.5])
+    hc[0].text_input("Vehicle name", max_chars=16, key="paint_name")
+    hc[1].color_picker("Hull", key="paint_hull")
+    hc[2].color_picker("Accent / fins", key="paint_accent")
+    hc[3].color_picker("Spikes", key="paint_spikes")
+    hc[4].color_picker("Lights", key="paint_light")
+    hc[5].selectbox("Stripe style", ["stripe", "bands", "dots", "checker", "racing", "none"], key="paint_stripe")
+    def apply_preset(vals):
+        for k, v in zip(["hull", "accent", "spikes", "light", "stripe"], vals):
+            st.session_state["paint_" + k] = v
 
+    presets = {"Sunny submarine": ("#f4b942", "#e94f8a", "#c8d3e0", "#7dffb0", "stripe"), "Deep sea ninja": ("#2b2f3a", "#7b5cff", "#9aa6b5", "#ff4d6d", "racing"),
+               "Mint candy": ("#8ff0d0", "#ff8ac2", "#ffffff", "#ffe27a", "bands"), "Coral reef": ("#ff7a59", "#ffd23f", "#ffe0cf", "#4cc3ff", "dots"),
+               "Classic navy": ("#34507a", "#e8eef7", "#b8c4d6", "#9be7ff", "checker")}
+    pc = st.columns(len(presets))
+    for (nm, vals), col in zip(presets.items(), pc):
+        col.button(nm, key="pre_" + nm, width="stretch", on_click=apply_preset, args=(vals,))
+    embed("hangar", 625)

@@ -6,7 +6,7 @@
   function ambient(z) { return C.ATM + C.RHO * C.G * z; }
   function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
-  function Engine(p) { this.p = p; this.reset(10, p.dVn, 0, p.T0); }
+  function Engine(p) { this.p = p; this.Fup = 0; this.reset(10, p.dVn, 0, p.T0); }
 
   Engine.prototype.reset = function (z0, dV0, v0, Tg0) {
     this.y = [z0, v0, clamp(dV0, -this.p.dVmax, this.p.dVmax), Tg0, 0, 0, 0, 0, 0, 0];
@@ -20,7 +20,7 @@
     var Vg = p.V0 + dV;
     var Pg = p.mg * C.RGAS * Tg / Vg;
     var Pamb = ambient(z);
-    var Fnet = p.m * C.G - C.RHO * C.G * (p.Vbody + dV) - 0.5 * C.RHO * p.CdA * v * Math.abs(v);
+    var Fnet = p.m * C.G - C.RHO * C.G * (p.Vbody + dV) - 0.5 * C.RHO * p.CdA * v * Math.abs(v) - this.Fup;
     var Qdot = p.UA * (p.Tw - Tg);
     var dTg = (Qdot - Pg * ddV) / (p.mg * C.CV);
     var fr = p.pFric * Math.abs(ddV);
@@ -55,6 +55,11 @@
              U: p.mg * C.CV * (Tg - p.T0), Wact: y[5], Wg: y[6], Q: y[7], Wamb: y[8], Wfr: y[9] };
   };
 
+  /* Ballast trim: add (or remove) dm kg of trim weight; neutral piston position follows. */
+  Engine.prototype.setTrim = function (dm) {
+    var p = this.p; if (p._m0 === undefined) { p._m0 = p.m; p._mEff0 = p.mEff; p._dVn0 = p.dVn; }
+    p.m = p._m0 + dm; p.mEff = p._mEff0 + dm; p.dVn = p.m / C.RHO - p.Vbody;
+  };
   var api = { Engine: Engine, C: C, ambient: ambient, clamp: clamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AUVEngine = api;
 })(typeof window !== 'undefined' ? window : this);
