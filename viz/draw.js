@@ -205,7 +205,7 @@
   /* S: {Vg, Vmin, Vmax, Pg, Pamb, Tg, rate, motor, parts, dVn} */
   D.drawPiston = function (ctx, x, y, w, h, S) {
     panel(ctx, x, y, w, h, 'PISTON-CYLINDER (closed gas)');
-    var cx0 = x + 16, cw = w * 0.62, cy0 = y + 40, ch = h * 0.36, frac = (S.Vg - S.Vmin) / (S.Vmax - S.Vmin);
+    var cx0 = x + 16, cw = w * 0.62, cy0 = y + 40, ch = h * 0.30, frac = (S.Vg - S.Vmin) / (S.Vmax - S.Vmin);
     var px = cx0 + cw * frac, Tn = Math.max(0, Math.min(1, (S.Tg - 293.15) / 60)), pr = Math.max(0, Math.min(1, (S.Pg / 101325 - 0.5) / 6));
     ctx.fillStyle = 'rgba(' + Math.round(110 + 145 * Tn) + ',' + Math.round(190 - 120 * Tn - 40 * pr) + ',' + Math.round(255 - 200 * Tn) + ',' + (0.25 + 0.5 * pr) + ')';
     ctx.fillRect(cx0, cy0, px - cx0, ch);

@@ -139,7 +139,7 @@
   /* balance beam: weight vs buoyancy, with trim readout */
   S.balance = function (ctx, x, y, w, h, G) {
     D.panel(ctx, x, y, w, h, 'BUOYANCY BALANCE');
-    var F = G.forces(), net = F.W - F.Fb, ang = Math.max(-1, Math.min(1, net / 0.6)) * 0.2, cx = x + w / 2, cy = y + 80;
+    var F = G.forces(), net = F.W - F.Fb, ang = Math.max(-1, Math.min(1, net / 0.6)) * 0.14, cx = x + w / 2, cy = y + 66;
     ctx.fillStyle = '#6c7a90'; ctx.beginPath(); ctx.moveTo(cx, cy - 4); ctx.lineTo(cx - 16, cy + 36); ctx.lineTo(cx + 16, cy + 36); ctx.closePath(); ctx.fill();
     ctx.save(); ctx.translate(cx, cy - 4); ctx.rotate(ang);
     ctx.fillStyle = '#c5d0e0'; D.rrect(ctx, -120, -4, 240, 8, 4); ctx.fill();

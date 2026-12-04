@@ -17,14 +17,18 @@ input[type=range]{vertical-align:middle}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.grid button{padding:9px 6px}
 #pad button{border-radius:12px;padding:8px 10px;font-size:13px}#pad .th{background:linear-gradient(#0d5a6b,#0a3a47);border-color:#2bb7d6}
 #top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 2px 8px}#top .sp{flex:1}
-#top button{padding:6px 12px;font-size:13px}.seg{display:inline-flex;gap:0;border-radius:999px;overflow:hidden;border:1px solid #2d5ba0}.seg button{border:0;border-radius:0;background:#12294d}.seg button.on{background:#2ecc71}
+#top button{padding:5px 10px;font-size:12.5px}#top{gap:5px}.seg{display:inline-flex;gap:0;border-radius:999px;overflow:hidden;border:1px solid #2d5ba0}.seg button{border:0;border-radius:0;background:#12294d}.seg button.on{background:#2ecc71}
 .lbl{font:500 12px Fredoka,sans-serif;color:#7f93ad;margin:0 4px 0 8px}
-.hint{font-size:12px;color:#7f93ad;padding:6px 4px;text-align:center}
+.hint{display:none}
+body.fs #wrap{max-width:none;height:100vh;display:flex;flex-direction:column;padding:4px 10px}body.fs canvas{width:auto;height:calc(100vh - 205px);max-width:100%;margin:0 auto}body.fs #pad{margin-top:6px}body.fs #pad .card{padding:6px 12px 8px}
+#title{text-align:center}#title h1{font:600 40px Fredoka,Poppins,sans-serif;margin:6px 0;background:linear-gradient(90deg,#4cc3ff,#2ecc71);-webkit-background-clip:text;background-clip:text;color:transparent}#title p{font-size:15px}
+button.big{font-size:22px;padding:14px 46px;background:linear-gradient(#35d07f,#1f9e5a);color:#06210f;border:0;font-weight:600;box-shadow:0 6px 24px rgba(46,204,113,.4)}button.big:hover{background:linear-gradient(#4fe093,#25b06a)}
+.badge{display:inline-block;padding:2px 12px;border-radius:999px;background:#1d3a66;border:1px solid #3a6bb5;font:500 13px Fredoka,sans-serif;margin:0 3px}
 .kbd{display:inline-block;min-width:22px;padding:1px 7px;border-radius:6px;background:#1d3a66;border:1px solid #3a6bb5;font:600 12px Inter,sans-serif;color:#fff;text-align:center}
 #ov h3{font:500 15px Fredoka,sans-serif;color:#9fd8ff;margin:10px 0 4px}#ov table{border-collapse:collapse;text-align:left;margin:4px auto}#ov td{padding:3px 8px;font-size:13px;color:#c4d0e2}
 </style></head><body><div id="wrap">
 <div id="bar"></div>
-<canvas id="c" width="1100" height="870" tabindex="0"></canvas>
+<canvas id="c" width="1100" height="815" tabindex="0"></canvas>
 <div id="ov"><div class="card" id="ovc"></div></div>
 <div id="pad">
  <div class="card"><h4>🫧 PISTON <small>keys ↑ ↓ SPACE</small></h4>
@@ -83,10 +87,10 @@ function mkGhost(L){var L2=Object.assign({},L,{budget:1e9}),g=new GM.Game(Eng,P,
   while(!g.out&&n++<40000){g.step(0.05,GM.autopilot(g));if(n%5===0){gt.push(g.t);gx.push(g.x);gz.push(g.E.y[0]);gE.push(g.energy());}}
   gt.push(g.t);gx.push(g.x);gz.push(g.E.y[0]);gE.push(g.energy());return {t:gt,x:gx,z:gz,E:gE,won:g.out==='won',total:g.energy(),pearls:g.pearlCount()};}
 function gAt(arr,tt){var T=ghost.t,i=Math.min(T.length-2,Math.max(0,Math.floor(tt/ (T[1]||0.25)))),f=Math.max(0,Math.min(1,(tt-T[i])/((T[i+1]-T[i])||1)));return arr[i]+(arr[i+1]-arr[i])*f;}
-function startLevel(i){lvIdx=i;G=new GM.Game(Eng,P,GM.LEVELS[i]);trail=[];camZ=G.E.y[0];accum=0;document.getElementById('ov').style.display='none';helpOpen=false;
+function startLevel(i,now){lvIdx=i;G=new GM.Game(Eng,P,GM.LEVELS[i]);trail=[];camZ=G.E.y[0];accum=0;document.getElementById('ov').style.display='none';helpOpen=false;
   lvBtns.forEach(function(b,j){b.className=(j===i)?'on':'';});if(trimSl){trimSl.value=0;trimLbl.textContent='0 g';}
   holdOn=false;if(holdBtn){holdBtn.className='';holdBtn.textContent='Depth-hold OFF';}holdZ=Math.round(G.E.y[0]);
-  tutStep=0;F={dn:false,up:false,neu:false,trim:false};ghost=(GM.LEVELS[i].tut)?null:mkGhost(GM.LEVELS[i]);}
+  tutStep=0;F={dn:false,up:false,neu:false,trim:false};ghost=(GM.LEVELS[i].tut)?null:mkGhost(GM.LEVELS[i]);if(MODE==='game'&&!now)showReady();}
 function feasible(L){var L2=Object.assign({},L,{budget:1e9}),g=new GM.Game(Eng,P,L2),n=0;while(!g.out&&n++<40000)g.step(0.05,GM.autopilot(g));return g.out==='won';}
 function toggleHold(){holdOn=!holdOn;if(holdOn&&G)holdZ=Math.round(G.E.y[0]);holdBtn.className=holdOn?'on':'';holdBtn.textContent='Depth-hold '+(holdOn?'ON':'OFF');tgtSl.value=holdZ;tgtLbl.textContent=holdZ+' m';}
 function toggleAutoPing(){autoPing=!autoPing;apBtn.className=autoPing?'on':'';apBtn.textContent='Auto-ping '+(autoPing?'ON':'OFF');}
@@ -99,7 +103,7 @@ function gameBar(){
   var tp=document.createElement('div');tp.id='top';bar.appendChild(tp);
   GM.LEVELS.forEach(function(L,j){var ok=j===0?true:feasible(L);lvBtns.push(mkb(tp,(j===0?'🎓 ':j+'. ')+SHORT[j]+(j>0?(ok?' ✓':' ✗'):''),function(){startLevel(j);},'',L.tag+' – '+(ok?'the autopilot can finish this level with your vehicle':'too hard for this vehicle (too slow vertically or cannot hover)')));});
   var sp=document.createElement('span');sp.className='sp';tp.appendChild(sp);
-  mkb(tp,'❓ How to play',function(){showHelp();});mkb(tp,'↻ Restart',function(){startLevel(lvIdx);});mkb(tp,'⏸ Pause',function(){paused=!paused;});
+  mkb(tp,'❓ Help',function(){showHelp();});mkb(tp,'⛶',toggleFS);mkb(tp,'↻ Restart',function(){startLevel(lvIdx);});mkb(tp,'⏸',function(){paused=!paused;});
   var spw=document.createElement('span');spw.style.whiteSpace='nowrap';tp.appendChild(spw);lab(spw,'Speed ');var sg=document.createElement('span');sg.className='seg';spw.appendChild(sg);
   [5,8,12].forEach(function(s){var b=mkb(sg,s+'x',function(){setSpeed(s);});spBtns.push({b:b,s:s});});setSpeed(speed);
   // dock: trim
@@ -111,17 +115,27 @@ function gameBar(){
   var sgp=document.createElement('span');sgp.className='seg';ar.appendChild(sgp);['eco','normal','sport'].forEach(function(p){profBtns[p]=mkb(sgp,p.charAt(0).toUpperCase()+p.slice(1),function(){setProfile(p);});});setProfile('normal');
   var so=document.getElementById('sorow');mkb(so,'◎ Ping (F)',function(){G.ping();});apBtn=mkb(so,'Auto-ping OFF',toggleAutoPing);
   ghBtn=mkb(so,'👻 AI ghost ON',function(b){ghostOn=!ghostOn;b.className=ghostOn?'on':'';b.textContent='👻 AI ghost '+(ghostOn?'ON':'OFF');},'on','Race a ghost sub flown by the autopilot. Compare energy use.');
-  cv.addEventListener('mousedown',function(e){if(MODE!=='game'||helpOpen)return;var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*1100/r.width,my=(e.clientY-r.top)*870/r.height;
+  cv.addEventListener('mousedown',function(e){if(MODE!=='game'||helpOpen)return;var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*1100/r.width,my=(e.clientY-r.top)*cv.height/r.height;
     if(my<gSceneH&&mx>260){holdZ=Math.max(4,Math.min(56,Math.round(camZ+(my-gSceneH/2)/gPpm)));holdOn=true;holdBtn.className='on';holdBtn.textContent='Depth-hold ON';tgtSl.value=holdZ;tgtLbl.textContent=holdZ+' m';}});
 }
+function showTitle(){var o=document.getElementById('ov'),c=document.getElementById('ovc');helpOpen=true;
+  c.innerHTML='<div id="title"><div style="font-size:54px">🫧🐠🫧</div><h1>AUV Buoyancy Lab</h1><p>Pilot a spiky underwater vehicle with nothing but a gas piston.<br>Control buoyancy, dodge rocks, jellyfish and a hungry whale shark.</p></div>';
+  var b=document.createElement('button');b.className='big';b.textContent='▶  PLAY';b.onclick=function(){showHelp();cv.focus();};c.appendChild(b);o.style.display='flex';}
+function showReady(){var o=document.getElementById('ov'),c=document.getElementById('ovc'),L=GM.LEVELS[lvIdx];helpOpen=true;
+  var H='font-family:Fredoka,Poppins,sans-serif';
+  c.innerHTML='<h2 style="'+H+'">'+(lvIdx===0?'Training Pool':'Level '+lvIdx+': '+L.name)+'</h2><p><span class="badge">'+L.tag+'</span><span class="badge">🔋 '+(L.tut?'unlimited':L.budget+' J')+'</span><span class="badge">🦪 '+L.pearls.length+' pearls</span></p>'
+    +'<p>'+L.tip+'</p>'+(ghost&&ghost.won?'<p style="font-size:13px">👻 AI pilot benchmark: <b>'+ghost.total.toFixed(0)+' J</b></p>':'');
+  var b=document.createElement('button');b.className='big';b.textContent='▶  GO!';b.onclick=function(){o.style.display='none';helpOpen=false;cv.focus();};c.appendChild(b);o.style.display='flex';}
+function toggleFS(b){var d=document.documentElement;try{if(!document.fullscreenElement){var p=d.requestFullscreen();if(p&&p.catch)p.catch(function(){b.textContent='Fullscreen blocked';});}else document.exitFullscreen();}catch(e){b.textContent='Fullscreen blocked';}}
+document.addEventListener('fullscreenchange',function(){document.body.classList.toggle('fs',!!document.fullscreenElement);});
 function showHelp(){var o=document.getElementById('ov'),c=document.getElementById('ovc');helpOpen=true;
   c.innerHTML='<h2 style="font-family:Fredoka,Poppins,sans-serif">Welcome, pilot! 🌊</h2><p>Your sub drifts forward on the current. <b>You control depth</b> by changing how much water the piston pushes aside.</p>'
    +'<h3>🫧 Piston (free to hold, costs energy to move)</h3><table><tr><td><span class="kbd">↑</span> / <span class="kbd">W</span></td><td>extend: more buoyancy, <b>rise</b></td></tr><tr><td><span class="kbd">↓</span> / <span class="kbd">S</span></td><td>retract: less buoyancy, <b>sink</b></td></tr><tr><td><span class="kbd">SPACE</span></td><td>neutral: glide at constant depth</td></tr></table>'
    +'<h3>🚀 Thrusters (extra push, costs more energy)</h3><table><tr><td><span class="kbd">A</span> <span class="kbd">D</span></td><td>back / forward</td></tr><tr><td><span class="kbd">Q</span> <span class="kbd">E</span></td><td>up / down</td></tr></table>'
    +'<h3>🧭 Tools</h3><table><tr><td><span class="kbd">H</span></td><td>depth-hold (click the water to set depth)</td></tr><tr><td><span class="kbd">F</span> <span class="kbd">G</span></td><td>sonar ping / auto-ping</td></tr><tr><td><span class="kbd">T</span> <span class="kbd">[</span> <span class="kbd">]</span></td><td>trim to neutral / adjust ballast</td></tr></table>'
    +'<p style="font-size:13px">⚡ Finish with as little battery as you can • 🦪 collect pearls for combo points • 👻 beat the AI ghost</p>';
-  var b1=document.createElement('button');b1.textContent='🎓 Start tutorial';b1.onclick=function(){startLevel(0);cv.focus();};c.appendChild(b1);
-  var b2=document.createElement('button');b2.textContent='Skip to Level 1';b2.style.marginLeft='8px';b2.onclick=function(){startLevel(1);cv.focus();};c.appendChild(b2);
+  var b1=document.createElement('button');b1.textContent='🎓 Start tutorial';b1.onclick=function(){startLevel(0,true);cv.focus();};c.appendChild(b1);
+  var b2=document.createElement('button');b2.textContent='Skip to Level 1';b2.style.marginLeft='8px';b2.onclick=function(){startLevel(1,true);cv.focus();};c.appendChild(b2);
   var b3=document.createElement('button');b3.textContent='Resume';b3.style.marginLeft='8px';b3.onclick=function(){o.style.display='none';helpOpen=false;cv.focus();};c.appendChild(b3);
   o.style.display='flex';}
 function showEnd(){var o=document.getElementById('ov'),c=document.getElementById('ovc'),L=GM.LEVELS[lvIdx],E=G.energy(),st=G.stars(),s='';
@@ -162,7 +176,7 @@ function drawTut(x,y,w,h,now){
 }
 
 function drawGame(){
-  var W=1100,H=870,sceneH=470,ppm=16,sn=G.E.snap(),z=sn.z,L=G.L,now=G.t,dkr=L.dark;
+  var W=1100,H=815,sceneH=450,ppm=16,sn=G.E.snap(),z=sn.z,L=G.L,now=G.t,dkr=L.dark;
   camZ+= (Math.min(Math.max(z,15),45)-camZ)*0.12; gPpm=ppm; gSceneH=sceneH;
   function Y(d){return sceneH/2+(d-camZ)*ppm;}
   var xOff=250-G.x*ppm;                          // world x -> screen x
@@ -182,11 +196,11 @@ function drawGame(){
   for(var d=0;d<=60;d+=10){var yy=Y(d);if(yy>0&&yy<sceneH){ctx.strokeStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();
     D.txt(ctx,d+' m  ('+(1+d*1025*9.81/101325).toFixed(1)+' atm)',8,yy-8,11,'rgba(255,255,255,0.65)','left');}}
   ctx.fillStyle='rgba(255,255,255,0.28)';
-  for(i=0;i<bubbles.length;i++){var b=bubbles[i];var bx=((b.x*W*1.5-G.x*ppm*0.6*b.s)%(W*1.5)+W*1.5)%(W*1.5)-100;
+  for(i=0;i<bubbles.length;i+=2){var b=bubbles[i];var bx=((b.x*W*1.5-G.x*ppm*0.6*b.s)%(W*1.5)+W*1.5)%(W*1.5)-100;
     var by=((b.y*sceneH*1.4-now*14*b.s)%(sceneH*1.4)+sceneH*1.4)%(sceneH*1.4)-40;
     ctx.beginPath();ctx.arc(bx,by,1.5+b.s*1.5,0,2*PI);ctx.fill();}
   if(!dkr)for(i=0;i<FISH.length;i++){var f=FISH[i],fw=1900,fpx=(((f.x*fw+f.dir*f.sp*now*ppm*0.7-G.x*ppm*0.55)%fw)+fw)%fw-350,fy=Y(4+f.z*52+Math.sin(now*0.7+f.ph)*0.8);
-    if(fy>-20&&fy<sceneH+20)D.drawFish(ctx,fpx,fy,f.size*ppm*0.62,f.hue,f.dir,now*5*f.sp+f.ph,0.92);}
+    if(fy>-20&&fy<sceneH+20)D.drawFish(ctx,fpx,fy,f.size*ppm*0.62,f.hue,f.dir,now*5*f.sp+f.ph,0.62);}
   // hot vents
   for(i=0;i<L.vents.length;i++){var vt=L.vents[i];if(X(vt.x1)>0&&X(vt.x0)<W)SC.vent(ctx,X(vt.x0),X(vt.x1),Y(GM.VENT_TOP),Y(GM.SEABED),now);}
   // gates
@@ -255,15 +269,15 @@ function drawGame(){
   // row 2: piston, sonar, coach
   var pst={Vg:sn.Vg,Vmin:P.V0-P.dVmax,Vmax:P.V0+P.dVmax,Pg:sn.Pg,Pamb:sn.Pamb,Tg:sn.Tg,rate:G.E.deriv(G.E.y,G.target)[2],motor:Math.abs(G.E.deriv(G.E.y,G.target)[2])>1e-8,parts:parts,dVn:G.p.dVn};
   D.stepParticles(parts,1/60,sn.Tg,sn.Vg/P.V0);
-  D.drawPiston(ctx,10,480,400,190,pst);
-  SC.sonarPanel(ctx,420,480,330,190,G,GM.SONAR_RANGE,GM.SONAR_C);
-  D.panel(ctx,760,480,330,190,'COACH');
-  wrapText(G.advice(),772,512,306,17,12.5);
-  D.txt(ctx,'Piston cmd: '+(G.target*1e6).toFixed(0)+' cm³   (neutral '+(G.p.dVn*1e6).toFixed(1)+')',772,646,12,COL.dim,'left');
-  D.txt(ctx,'Terminal speed sink '+DS.sink.toFixed(2)+' / rise '+DS.rise.toFixed(2)+' m/s',772,662,11,COL.dim,'left');
+  D.drawPiston(ctx,10,460,400,175,pst);
+  SC.sonarPanel(ctx,420,460,330,175,G,GM.SONAR_RANGE,GM.SONAR_C);
+  D.panel(ctx,760,460,330,175,'COACH');
+  wrapText(G.advice(),774,492,304,19,13.5);
+  D.txt(ctx,'Piston cmd: '+(G.target*1e6).toFixed(0)+' cm³   (neutral '+(G.p.dVn*1e6).toFixed(1)+')',774,600,11.5,COL.dim,'left');
+  D.txt(ctx,'Terminal speed sink '+DS.sink.toFixed(2)+' / rise '+DS.rise.toFixed(2)+' m/s',774,618,10.5,COL.dim,'left');
   // row 3: forces + balance beam (directly under the game)
-  SC.forcePanel(ctx,10,680,770,180,G);
-  SC.balance(ctx,790,680,300,180,G);
+  SC.forcePanel(ctx,10,645,770,160,G);
+  SC.balance(ctx,790,645,300,160,G);
 }
 function HITR(ppm){return GM.HIT_R*ppm;}
 function wrapText(s,x,y,w,lh,size){ctx.font=size+'px Poppins,Inter,"Segoe UI",Arial';ctx.fillStyle=COL.text;ctx.textAlign='left';ctx.textBaseline='middle';
@@ -520,7 +534,7 @@ function hullBar(){bar.appendChild(el('Ballast piston '));hullSl=document.create
 var trT=0;function sampleGame(){trT+=0.02;if(trT>0.25){trT=0;trail.push([G.x,G.E.y[0]]);if(trail.length>160)trail.shift();}}
 if(MODE==='lab'||MODE==='replay')cv.height=680;
 if(MODE==='lab'){var cs=document.querySelectorAll('#pad .card');cs[1].style.display='none';cs[2].style.display='none';document.getElementById('trimrow').style.display='none';}
-if(MODE==='game'){speed=5;gameBar();startLevel(1);showHelp();}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=840;hullBar();}
+if(MODE==='game'){speed=5;gameBar();startLevel(1,true);showTitle();}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=840;hullBar();}
 else if(MODE==='hangar'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=620;}else if(MODE==='replay')replayInit();else labBar();
 requestAnimationFrame(frame);cv.focus();
 window.__dbg={keys:keys,get G(){return G;},get E(){return E;},setSpeed:setSpeed,startLevel:startLevel};
