@@ -4,9 +4,14 @@ Angle convention: alpha is measured from the FLOW direction.
   alpha = 0   -> spike lies along the flow (lowest drag)
   alpha = 90  -> spike sticks out perpendicular to the flow (highest drag)
 
-Patterns: "uniform" (evenly spread), "clusters" (groups of `cluster_size` spikes packed
-inside a disc of radius `cluster_radius`, bare hull between groups), "octagonal"
-(groups of 8 spikes on an octagon of radius `cluster_radius`).
+Patterns (see PATTERNS):
+  uniform      evenly spread over the whole hull
+  clusters     groups of `cluster_size` spikes packed inside a disc of radius `cluster_radius`
+  triangular / square / pentagonal / hexagonal / octagonal
+               groups of 3 / 4 / 5 / 6 / 8 spikes on the corners of a regular polygon of
+               radius `cluster_radius`, bare hull between groups
+  equator      all spikes in a belt around the middle of the hull (25 % of the surface)
+  poles        all spikes in two caps at the ends of the hull (30 % of the surface)
 
 ASSUMPTIONS (list these in your report):
   - Each spike is a thin cylinder of base diameter `thickness` and length `length`
@@ -22,6 +27,12 @@ from typing import Optional
 import numpy as np
 
 CD_CYL = 1.0          # cross-flow drag coefficient of a cylinder
+PATTERNS = {"uniform": "Evenly spread", "clusters": "Clusters (free size)",
+            "triangular": "Triangular groups (3)", "square": "Square groups (4)",
+            "pentagonal": "Pentagonal groups (5)", "hexagonal": "Hexagonal groups (6)",
+            "octagonal": "Octagonal groups (8)", "equator": "Equator belt", "poles": "Polar caps"}
+SIDES = {"triangular": 3, "square": 4, "pentagonal": 5, "hexagonal": 6, "octagonal": 8}
+BAND_COVER = {"equator": 0.25, "poles": 0.30}
 RHO_SPIKE = 7800.0    # kg/m^3 (steel); may be overridden per config with `rho`
 
 
@@ -46,11 +57,11 @@ class SpikeConfig:
 
     @property
     def per_cluster(self):
-        return 8 if self.pattern == "octagonal" else max(1, int(self.cluster_size))
+        return SIDES.get(self.pattern, max(1, int(self.cluster_size)))
 
     @property
     def n_clusters(self):
-        if self.pattern == "uniform" or self.n_spikes <= 0:
+        if self.pattern == "uniform" or self.pattern in BAND_COVER or self.n_spikes <= 0:
             return 0
         return int(np.ceil(self.n_spikes / self.per_cluster))
 
@@ -59,6 +70,8 @@ class SpikeConfig:
         """Spikes per m^2 INSIDE a cluster (equals the hull average for 'uniform')."""
         if self.pattern == "uniform":
             return self.density
+        if self.pattern in BAND_COVER:
+            return self.n_spikes / (BAND_COVER[self.pattern] * self.hull_area)
         return self.per_cluster / (np.pi * self.cluster_radius ** 2)
 
     @property
@@ -66,6 +79,8 @@ class SpikeConfig:
         """Fraction of the hull covered by cluster footprints (1.0 for 'uniform')."""
         if self.pattern == "uniform":
             return 1.0
+        if self.pattern in BAND_COVER:
+            return BAND_COVER[self.pattern]
         return float(min(1.0, self.n_clusters * np.pi * self.cluster_radius ** 2 / self.hull_area))
 
     @classmethod

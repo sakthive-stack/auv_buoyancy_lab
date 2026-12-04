@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 260" width="860" height="260">
+  <rect width="860" height="260" rx="28" fill="#07182f"/>
+  <g transform="translate(10,2)"><image href="logo.svg" width="256" height="256"/></g>
+  <text x="290" y="125" font-family="Poppins, DejaVu Sans, Arial" font-weight="700" font-size="54" fill="#ffffff">AUV BUOYANCY</text>
+  <text x="290" y="190" font-family="Poppins, DejaVu Sans, Arial" font-weight="700" font-size="54" fill="#4cc3ff">LAB</text>
+  <text x="290" y="228" font-family="Inter, DejaVu Sans, Arial" font-size="22" fill="#93a1b5">closed-system piston-cylinder simulator</text>
+</svg>

@@ -3,7 +3,7 @@ import numpy as np
 from core import hydrostatics as hs
 from core import thermo as th
 from core.control import neutral_dV
-from core.spikes import spike_drag_area, spike_mass, spike_volume, spike_wetted_area
+from core.spikes import SIDES, spike_drag_area, spike_mass, spike_volume, spike_wetted_area
 from core.vehicle import SHAPES
 
 
@@ -25,7 +25,8 @@ def engine_params(veh, sp, gas, eta=0.6, dV_max=30e-6, rate_max=5e-6, tau=1.0):
                  "axial": bool(SHAPES[veh.shape][3]), "D": veh.diameter},
         "spikes": {"n": int(sp.n_spikes), "L": sp.length, "t": sp.thickness, "ang": sp.angle_deg,
                    "curv": sp.curvature, "alt": bool(sp.alternating), "pattern": sp.pattern,
-                   "k": int(sp.per_cluster), "nClusters": int(sp.n_clusters), "cr": sp.cluster_radius},
+                   "k": int(sp.per_cluster), "nClusters": int(sp.n_clusters), "cr": sp.cluster_radius,
+                   "sides": SIDES.get(sp.pattern, 0), "cover": float(sp.coverage)},
     }
 
 

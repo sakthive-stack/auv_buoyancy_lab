@@ -19,12 +19,30 @@ from core.control import depth_hold, neutral_dV
 from core.dynamics import simulate
 from core.gas import GasConfig
 from core.missions import dive_strategy, score
-from core.spikes import SpikeConfig, spike_drag_area, spike_mass, spike_wetted_area
+from core.spikes import PATTERNS, SpikeConfig, spike_drag_area, spike_mass, spike_wetted_area
 from core.vehicle import Vehicle, SHAPES
 from core.export import engine_params, dive_summary
 from viz.build import build_html
 
-st.set_page_config(page_title="AUV Buoyancy Lab", layout="wide")
+ASSETS = Path(__file__).parent / "assets"
+st.set_page_config(page_title="AUV Buoyancy Lab", page_icon=str(ASSETS / "favicon.png"), layout="wide")
+if hasattr(st, "logo"):
+    st.logo(str(ASSETS / "logo_full.png"), icon_image=str(ASSETS / "logo.png"))
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+html, body, .stApp, [data-testid="stSidebar"], .stMarkdown, p, label, input, textarea, select, button {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif !important; }
+h1, h2, h3, h4, [data-testid="stMetricValue"], .stTabs [data-baseweb="tab"] {
+    font-family: 'Poppins', 'Inter', 'Segoe UI', Arial, sans-serif !important; letter-spacing: -0.01em; }
+.stTabs [data-baseweb="tab"] { font-weight: 600; font-size: 0.98rem; }
+.hero h1 { margin: 0; font-size: 2.1rem; font-weight: 700;
+    background: linear-gradient(90deg, #4cc3ff, #2ecc71); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p { margin: 2px 0 0 0; color: #93a1b5; font-size: 0.98rem; }
+[data-testid="stMetric"] { background: rgba(76,195,255,0.06); border: 1px solid rgba(76,195,255,0.18);
+    border-radius: 12px; padding: 10px 14px; }
+</style>
+""", unsafe_allow_html=True)
 BLUE, ORANGE, GREEN, RED, GRAY, YEL = "#00b4ff", "#ff8c1a", "#2ecc71", "#ff5c5c", "#8a8f98", "#ffd23f"
 MATERIALS = {"Steel (7800 kg/m^3)": 7800.0, "Aluminum (2700 kg/m^3)": 2700.0,
              "Plastic (1200 kg/m^3)": 1200.0}
@@ -60,7 +78,7 @@ INFO = {
     "m_g": ("vehicle mass", "A heavier vehicle needs the piston to displace more water to reach neutral buoyancy."),
     "z0": ("start depth", "The start depth sets the initial water pressure and how far the vehicle has to travel."),
     "shape": ("hull shape", "Same displaced volume, different drag: the compact capsule is streamlined (low Cd), the sphere is in between, and the torpedo moves broadside when it rises or sinks, so its drag is highest."),
-    "pattern": ("spike pattern", "Clusters and octagonal groups put spikes close together. Close spikes shield each other, so each one adds less drag, and there is bare hull between groups."),
+    "pattern": ("spike pattern", "Clusters, polygon groups (triangle to octagon), the equator belt and the polar caps put spikes close together. Close spikes shield each other, so each one adds less drag, and there is bare hull between groups."),
     "strategy": ("operation", "Dive then hold, a depth-hold controller, or a fixed piston command."),
 }
 
@@ -145,11 +163,9 @@ with st.sidebar.expander("Spikes", expanded=True):
     else:
         dens = st.slider("Density (spikes/m^2)", 0, 30000, 6000, step=100)
         P["n_sp"] = int(round(dens * _hull))
-    P["pattern"] = st.selectbox("Spike pattern", ["uniform", "clusters", "octagonal"],
-                                format_func=lambda s: {"uniform": "Evenly spread", "clusters": "Clusters (bare hull between)",
-                                                       "octagonal": "Octagonal groups"}[s])
+    P["pattern"] = st.selectbox("Spike pattern", list(PATTERNS), format_func=lambda s: PATTERNS[s])
     P["csize"], P["crad"] = 5, 6.0
-    if P["pattern"] != "uniform":
+    if P["pattern"] not in ("uniform", "equator", "poles"):
         if P["pattern"] == "clusters":
             P["csize"] = st.slider("Spikes per cluster", 2, 12, 6)
         P["crad"] = st.slider("Cluster footprint radius (mm)", 2.0, 15.0, 6.0, 0.5)
@@ -371,6 +387,7 @@ def pv_fig(d, i=None, height=380, extra=None):
 
 
 def show(fig, key):
+    fig.update_layout(font=dict(family="Inter, Segoe UI, Arial, sans-serif"), title_font=dict(family="Poppins, Inter, Arial, sans-serif"))
     st.plotly_chart(fig, width="stretch", key=key)
 
 
@@ -379,8 +396,11 @@ def fmt_t(x):
 
 
 # ------------------------------------------------------------------ tabs
-st.title("AUV Buoyancy Virtual Lab")
-st.caption("Piston-cylinder buoyancy engine for an underwater vehicle: gas, pressure, drag, and energy")
+hc1, hc2 = st.columns([1, 9], vertical_alignment="center")
+hc1.image(str(ASSETS / "logo.png"), width=84)
+hc2.markdown('<div class="hero"><h1>AUV Buoyancy Virtual Lab</h1>'
+             '<p>Piston-cylinder buoyancy engine for an underwater vehicle: gas, pressure, drag, and energy</p></div>',
+             unsafe_allow_html=True)
 tabs = st.tabs(["Pilot Game", "Live Lab", "Mission & Analysis", "Compare", "Physics Lab", "Hull & Spikes"])
 
 # ============================================================ PILOT GAME + LIVE LAB
@@ -534,8 +554,8 @@ with tabs[3]:
     bm = b3.selectbox("B: material", list(MATERIALS), index=list(MATERIALS.values()).index(P["rho"]), key="b_mat")
     B["rho"] = MATERIALS[bm]
     B["shape"] = b1.selectbox("B: hull shape", list(SHAPES), index=list(SHAPES).index(P["shape"]), key="b_shape")
-    B["pattern"] = b2.selectbox("B: spike pattern", ["uniform", "clusters", "octagonal"],
-                                index=["uniform", "clusters", "octagonal"].index(P["pattern"]), key="b_pat")
+    B["pattern"] = b2.selectbox("B: spike pattern", list(PATTERNS), index=list(PATTERNS).index(P["pattern"]),
+                                format_func=lambda s: PATTERNS[s], key="b_pat")
     B["UA"] = b4.slider("B: heat transfer UA", 0.0, 5.0, P["UA"], 0.01, key="b_ua")
     B["P0"] = b4.slider("B: gas pressure (atm)", 0.5, 5.0, P["P0"], 0.1, key="b_p0")
     B["stroke"] = b4.slider("B: dive stroke (cm^3)", -30.0, 30.0, P["stroke"], 0.5, key="b_st")
@@ -654,11 +674,10 @@ with tabs[4]:
 # ============================================================ HULL & SPIKES
 with tabs[5]:
     veh, sp, gas = build(P)
-    left, right = st.columns([1.1, 1])
-    with left:
-        embed("hull", 470)
-        if P["n_sp"] > 40:
-            st.caption(f"The picture shows at most 64 of your {P['n_sp']} spikes.")
+    embed("hull", 545)
+    if P["n_sp"] > 64:
+        st.caption(f"The picture shows at most 64 of your {P['n_sp']} spikes.")
+    right = st.container()
     with right:
         with material(P["rho"]):
             cda_h = veh.cd_smooth * veh.frontal_area
@@ -694,20 +713,20 @@ with tabs[5]:
     st.subheader("How the spike layout changes performance")
     rows = []
     with material(P["rho"]):
-        for pat in ["uniform", "clusters", "octagonal"]:
+        for pat in PATTERNS:
             cfg = SpikeConfig(n_spikes=P["n_sp"], length=P["L_mm"] / 1000.0, thickness=P["t_mm"] / 1000.0,
                               angle_deg=float(P["ang"]), curvature=P["curv"], alternating=P["alt"],
                               hull_area=veh.hull_area, pattern=pat, cluster_size=P["csize"],
                               cluster_radius=P["crad"] / 1000.0)
             ds = dive_summary(veh, cfg, gas)
-            rows.append([pat, f"{ds['spike_cda_cm2']:.2f}", f"{ds['total_cda_cm2']:.2f}", f"{cfg.coverage * 100:.0f}%",
+            rows.append([PATTERNS[pat], f"{ds['spike_cda_cm2']:.2f}", f"{ds['total_cda_cm2']:.2f}", f"{cfg.coverage * 100:.0f}%",
                          f"{cfg.local_density:,.0f}", f"{ds['sink_speed']:.3f}"])
     st.dataframe(pd.DataFrame(rows, columns=["Pattern", "Spike Cd\u00b7A (cm\u00b2)", "Total Cd\u00b7A (cm\u00b2)",
                                               "Hull covered", "Local density (/m\u00b2)", "Sink speed (m/s)"]),
                  hide_index=True, width="stretch")
-    st.markdown("Same number, length, thickness and angle of spikes, laid out three ways. Packing spikes into clusters raises the *local* "
+    st.markdown("Same number, length, thickness and angle of spikes, laid out nine ways. Packing spikes into clusters or polygon groups raises the *local* "
                 "density, so they shield each other and add less drag than the same spikes spread evenly (an engineering approximation; "
-                "see the report's assumptions). The dashed yellow octagons in the picture mark octagonal groups.")
+                "see the report's assumptions). Yellow outlines in the picture mark each polygon group; the layout gallery in the Hull Studio shows all nine.")
     st.subheader("Hull model")
     up = st.file_uploader("Upload a picture of your 3D hull (optional)", type=["png", "jpg", "jpeg"])
     asset = next(iter(sorted(Path("assets").glob("hull*"))), None) if Path("assets").exists() else None

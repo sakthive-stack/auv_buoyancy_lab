@@ -8,7 +8,7 @@
   D.COL = COL;
 
   function txt(ctx, s, x, y, size, color, align, bold) {
-    ctx.font = (bold ? 'bold ' : '') + size + 'px "Segoe UI", Arial, sans-serif';
+    ctx.font = (bold ? 'bold ' : '') + size + 'px Poppins, Inter, "Segoe UI", Arial, sans-serif';
     ctx.fillStyle = color || COL.text; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(s, x, y);
   }
@@ -46,20 +46,25 @@
     return (alt && (k % 2 === 1) && cand.length > 1) ? cand[1] : cand[0];
   }
 
-  /* Where to draw spikes: list of {s: perimeter fraction, plate: bool} */
-  D.spikeLayout = function (S, perimM, nMax) {
-    var out = [], n = Math.min(S.n, nMax), i, j;
+  /* Where to draw spikes: list of {s: perimeter fraction, plate: sides}. geo = {h, r, P} in the same units for all three. */
+  D.spikeLayout = function (S, perimM, nMax, geo) {
+    var out = [], n = Math.min(S.n, nMax), i, j, p = S.pattern;
     if (n <= 0) return out;
-    if (S.pattern === 'uniform') {
+    if (p === 'uniform') {
       for (i = 0; i < n; i++) out.push({ s: (i + 0.5) / n });
+    } else if (p === 'equator' || p === 'poles') {
+      var h = geo.h, r = geo.r, P = geo.P, ctr = (p === 'equator') ? [h / P, (3 * h + PI * r) / P] : [(2 * h + PI * r / 2) / P, (4 * h + 1.5 * PI * r) / P];
+      if (h < 1e-6) ctr = (p === 'equator') ? [0.25, 0.75] : [0, 0.5];
+      var per = Math.ceil(n / 2), span = (p === 'equator') ? 0.13 : 0.17;
+      for (i = 0; i < n; i++) { var idx = Math.floor(i / 2); out.push({ s: ctr[i % 2] + (per === 1 ? 0 : (idx / (per - 1) - 0.5) * span) }); }
     } else {
-      var kk = S.pattern === 'octagonal' ? 5 : Math.max(1, S.k);
+      var kk = S.sides ? S.sides : Math.max(1, S.k);
       var groups = Math.max(1, Math.min(S.nClusters, Math.floor(nMax / kk)));
-      var span = Math.min(0.16, 2 * S.cr / perimM);
+      var span2 = Math.min(0.16, 2 * S.cr / perimM);
       for (i = 0; i < groups; i++) {
         var c0 = (i + 0.5) / groups;
-        if (S.pattern === 'octagonal') out.push({ s: c0, plate: true });
-        for (j = 0; j < kk; j++) out.push({ s: c0 + (kk === 1 ? 0 : (j / (kk - 1) - 0.5) * span) });
+        if (S.sides) out.push({ s: c0, plate: S.sides });
+        for (j = 0; j < kk; j++) out.push({ s: c0 + (kk === 1 ? 0 : (j / (kk - 1) - 0.5) * span2) });
       }
     }
     return out;
@@ -86,7 +91,7 @@
   D.drawAUV = function (ctx, cx, cy, o) {
     var g = o.geom, S = o.spikes, k = o.k, r = g.r * k, vertical = (g.shape === 'capsule');
     var h = Math.max(0, (g.L / 2 - g.r) * k), perimM = 4 * Math.max(0, g.L / 2 - g.r) + 2 * PI * g.r;
-    var lay = D.spikeLayout(S, perimM, o.nMax || 64), i, j;
+    var lay = D.spikeLayout(S, perimM, o.nMax || 64, { h: h, r: r, P: 4 * h + 2 * PI * r }), i, j;
     ctx.save(); ctx.translate(cx, cy);
     if (o.glow) { var gr = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 2.6); gr.addColorStop(0, 'rgba(120,200,255,0.30)'); gr.addColorStop(1, 'rgba(120,200,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, r * 2.6, 0, 2 * PI); ctx.fill(); }
     // spikes (behind the hull)
@@ -97,7 +102,7 @@
       if (lay[i].plate) {
         ctx.save(); ctx.translate(p.x, p.y); ctx.beginPath();
         var pr = Math.max(3, S.cr * k);
-        for (j = 0; j < 8; j++) { var aa = j * PI / 4 + PI / 8; ctx.lineTo(pr * Math.cos(aa), pr * Math.sin(aa)); }
+        var ns = lay[i].plate; for (j = 0; j < ns; j++) { var aa = j * 2 * PI / ns - PI / 2; ctx.lineTo(pr * Math.cos(aa), pr * Math.sin(aa)); }
         ctx.closePath(); ctx.fillStyle = 'rgba(255,210,63,0.35)'; ctx.fill(); ctx.strokeStyle = COL.yellow; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
         ctx.strokeStyle = COL.steel; ctx.lineWidth = wpx; continue;
       }
@@ -109,11 +114,13 @@
       }
       ctx.stroke();
     }
+    if (o.detail) D.drawTail(ctx, g.shape, r, h, vertical);
     // hull body
     bodyPath(ctx, r, h, vertical);
     var gg = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.25);
     gg.addColorStop(0, '#e9eef5'); gg.addColorStop(0.45, '#9aa6b5'); gg.addColorStop(1, '#3a4351');
     ctx.fillStyle = gg; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#d5dde8'; ctx.stroke();
+    if (o.detail) D.drawDetails(ctx, g.shape, r, h, vertical);
     // cutaway window with the piston-cylinder
     if (o.cut) {
       ctx.save(); if (vertical) ctx.rotate(PI / 2);
@@ -271,6 +278,92 @@
     var a = [46, 143, 208], b = [3, 22, 48], f = Math.max(0, Math.min(1, depthFrac)), c = [];
     for (var i = 0; i < 3; i++) c.push(Math.round(a[i] + (b[i] - a[i]) * f));
     return 'rgb(' + c.join(',') + ')';
+  };
+
+
+  /* ---------------------------------------------------------------- hull details (decoration only) */
+  D.drawTail = function (ctx, shape, r, h, vertical) {
+    if (shape === 'sphere') return;
+    ctx.save(); if (vertical) ctx.rotate(PI / 2);
+    var sx = vertical ? 1 : -1, tx = sx * (h + r * 0.85), i;
+    ctx.fillStyle = '#4b5a72'; ctx.strokeStyle = '#d5dde8'; ctx.lineWidth = 1.5;
+    [-1, 1].forEach(function (sgn) {
+      ctx.beginPath(); ctx.moveTo(sx * (h - r * 0.2), sgn * r * 0.9); ctx.lineTo(sx * (h + r * 1.1), sgn * r * 1.75); ctx.lineTo(sx * (h + r * 1.1), sgn * r * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+    // propeller
+    var px = sx * (h + r * 1.25);
+    ctx.fillStyle = '#3a4252'; ctx.beginPath(); ctx.arc(px, 0, r * 0.2, 0, 2 * PI); ctx.fill(); ctx.strokeStyle = '#b9c6d8'; ctx.stroke();
+    ctx.fillStyle = 'rgba(190,205,225,0.9)';
+    for (i = 0; i < 3; i++) { ctx.save(); ctx.translate(px, 0); ctx.rotate(i * 2 * PI / 3 + 0.6); ctx.beginPath(); ctx.ellipse(0, -r * 0.45, r * 0.12, r * 0.38, 0, 0, 2 * PI); ctx.fill(); ctx.restore(); }
+    ctx.restore();
+  };
+  D.drawDetails = function (ctx, shape, r, h, vertical) {
+    ctx.save(); if (vertical) ctx.rotate(PI / 2);
+    var i;
+    ctx.strokeStyle = 'rgba(15,25,40,0.45)'; ctx.lineWidth = 1.2;
+    if (shape === 'sphere') {
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.98, r * 0.22, 0, 0, 2 * PI); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.4, r * 0.98, 0, 0, 2 * PI); ctx.stroke();
+      // camera lens
+      var gx = ctx.createRadialGradient(r * 0.45, -r * 0.35, 1, r * 0.45, -r * 0.35, r * 0.22);
+      gx.addColorStop(0, '#9be7ff'); gx.addColorStop(1, '#0b3a5c');
+      ctx.fillStyle = gx; ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.35, r * 0.2, 0, 2 * PI); ctx.fill(); ctx.strokeStyle = '#d5dde8'; ctx.stroke();
+    } else {
+      for (i = -1; i <= 1; i += 2) { var x = i * (h * 0.55 + r * 0.1); ctx.beginPath(); ctx.moveTo(x, -r * 0.97); ctx.lineTo(x, r * 0.97); ctx.stroke(); }
+      var nx = (vertical ? -1 : 1) * (h + r * 0.35);
+      var gy = ctx.createRadialGradient(nx, 0, 1, nx, 0, r * 0.45);
+      gy.addColorStop(0, '#9be7ff'); gy.addColorStop(1, '#0b3a5c');
+      ctx.fillStyle = gy; ctx.beginPath(); ctx.arc(nx, 0, r * 0.38, 0, 2 * PI); ctx.fill(); ctx.strokeStyle = '#d5dde8'; ctx.stroke();
+    }
+    // status LEDs
+    ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(-r * 0.15, -r * 0.7, Math.max(1.5, r * 0.045), 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = '#ff5c5c'; ctx.beginPath(); ctx.arc(r * 0.05, -r * 0.7, Math.max(1.5, r * 0.045), 0, 2 * PI); ctx.fill();
+    ctx.restore();
+  };
+
+  /* ---------------------------------------------------------------- cute fish */
+  D.makeFish = function (n) {
+    var a = [], i, seed = 777;
+    function rnd() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+    var hues = [28, 48, 172, 195, 320, 270, 8, 140];
+    for (i = 0; i < n; i++) a.push({ x: rnd(), z: rnd(), sp: 0.4 + rnd() * 0.9, size: 0.7 + rnd() * 0.8, hue: hues[i % hues.length], ph: rnd() * 6.28, dir: rnd() < 0.55 ? -1 : 1 });
+    return a;
+  };
+  D.drawFish = function (ctx, x, y, s, hue, dir, ph, alpha) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.globalAlpha = alpha == null ? 1 : alpha;
+    var w = Math.sin(ph) * 0.3, body = 'hsl(' + hue + ',85%,60%)', dark = 'hsl(' + hue + ',75%,44%)', belly = 'hsl(' + hue + ',95%,84%)';
+    ctx.fillStyle = dark;                                   // tail
+    ctx.beginPath(); ctx.moveTo(-s * 0.8, 0); ctx.lineTo(-s * 1.6, -s * 0.6 + w * s); ctx.quadraticCurveTo(-s * 1.25, w * s * 0.3, -s * 1.6, s * 0.6 + w * s); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.55); ctx.quadraticCurveTo(s * 0.1, -s * 1.05, s * 0.5, -s * 0.5); ctx.closePath(); ctx.fill();   // dorsal fin
+    ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.64, 0, 0, 2 * PI); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.64, 0, 0, 2 * PI); ctx.clip();
+    ctx.fillStyle = belly; ctx.beginPath(); ctx.ellipse(s * 0.05, s * 0.55, s * 0.95, s * 0.38, 0, 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; [[-0.35, -0.15, 0.13], [-0.05, -0.32, 0.1], [-0.55, 0.12, 0.09]].forEach(function (q) { ctx.beginPath(); ctx.arc(s * q[0], s * q[1], s * q[2], 0, 2 * PI); ctx.fill(); });
+    ctx.restore();
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(-s * 0.05, s * 0.12 + w * s * 0.15, s * 0.28, s * 0.14, 0.5, 0, 2 * PI); ctx.fill();         // side fin
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * 0.52, -s * 0.14, s * 0.21, 0, 2 * PI); ctx.fill();                                           // eye
+    ctx.fillStyle = '#10243d'; ctx.beginPath(); ctx.arc(s * 0.58, -s * 0.14, s * 0.115, 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * 0.62, -s * 0.19, s * 0.045, 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = 'rgba(255,110,150,0.45)'; ctx.beginPath(); ctx.arc(s * 0.4, s * 0.17, s * 0.1, 0, 2 * PI); ctx.fill();                          // blush
+    ctx.strokeStyle = '#10243d'; ctx.lineWidth = Math.max(1, s * 0.06); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(s * 0.74, s * 0.08, s * 0.12, 0.2, 1.5); ctx.stroke();
+    ctx.restore();
+  };
+
+  /* ---------------------------------------------------------------- logo */
+  D.drawLogo = function (ctx, x, y, r, withText) {
+    ctx.save(); ctx.translate(x, y);
+    var g = ctx.createLinearGradient(-r, -r, r, r); g.addColorStop(0, '#0b2a55'); g.addColorStop(1, '#0fa3b1');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * PI); ctx.fill();
+    ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#e8f4ff'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = r * 0.04; ctx.lineCap = 'round';
+    for (var k = 0; k < 2; k++) { ctx.beginPath(); for (var i = 0; i <= 20; i++) { var xx = -r * 0.7 + i * r * 0.07, yy = r * (0.58 + k * 0.17) + Math.sin(i * 0.9 + k) * r * 0.035; if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); } ctx.stroke(); }
+    ctx.strokeStyle = '#e8f4ff'; ctx.lineWidth = r * 0.045;
+    for (i = 0; i < 12; i++) { var a = i * PI / 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36 - r * 0.08); ctx.lineTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55 - r * 0.08); ctx.stroke(); }
+    var hg = ctx.createRadialGradient(-r * 0.1, -r * 0.2, r * 0.03, 0, -r * 0.08, r * 0.4); hg.addColorStop(0, '#ffffff'); hg.addColorStop(1, '#7f93ad');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, -r * 0.08, r * 0.34, 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = '#0b2a55'; ctx.fillRect(-r * 0.2, -r * 0.13, r * 0.26, r * 0.1); ctx.fillStyle = '#ffd23f'; ctx.fillRect(r * 0.06, -r * 0.16, r * 0.04, r * 0.16); ctx.fillRect(r * 0.1, -r * 0.1, r * 0.1, r * 0.04);
+    ctx.restore();
+    if (withText) { txt(ctx, 'AUV BUOYANCY LAB', x + r * 1.25, y - r * 0.12, r * 0.55, '#fff', 'left', true); txt(ctx, 'closed-system piston-cylinder simulator', x + r * 1.25, y + r * 0.34, r * 0.3, COL.dim, 'left'); }
   };
 
   root.AUVDraw = D;
