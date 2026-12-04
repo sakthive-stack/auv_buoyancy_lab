@@ -46,7 +46,7 @@ button.big{font-size:22px;padding:14px 46px;background:linear-gradient(#35d07f,#
 try{['600 14px Poppins','400 14px Inter','700 14px Poppins','600 14px Fredoka','400 14px Fredoka'].forEach(function(f){document.fonts.load(f);});}catch(e){}
 var FISH = null, R = /*DATA*/null, P = /*PARAMS*/null, MODE = "/*MODE*/", D = AUVDraw, Eng = AUVEngine, GM = AUVGame, SC = AUVScene, COL = D.COL;
 var cv = document.getElementById('c'), ctx = cv.getContext('2d'), bar = document.getElementById('bar');
-var ZMAX = 60, keys = {up:false, dn:false, neu:false, left:false, right:false, tup:false, tdn:false}, speed = (MODE==='game') ? 5 : (MODE==='replay' ? 4 : 2), paused = false;
+var ZMAX = 60, keys = {up:false, dn:false, neu:false, left:false, right:false, tup:false, tdn:false}, speed = (MODE==='game') ? 8 : (MODE==='replay' ? 4 : 2), paused = false;
 FISH = AUVDraw.makeFish(16);
 var parts = D.makeParticles(70), PI = Math.PI, bubbles = [], i;
 for (i=0;i<60;i++) bubbles.push({x:Math.random(), y:Math.random(), s:0.3+Math.random()});
@@ -105,7 +105,7 @@ function gameBar(){
   var sp=document.createElement('span');sp.className='sp';tp.appendChild(sp);
   mkb(tp,'❓ Help',function(){showHelp();});mkb(tp,'⛶',toggleFS);mkb(tp,'↻ Restart',function(){startLevel(lvIdx);});mkb(tp,'⏸',function(){paused=!paused;});
   var spw=document.createElement('span');spw.style.whiteSpace='nowrap';tp.appendChild(spw);lab(spw,'Speed ');var sg=document.createElement('span');sg.className='seg';spw.appendChild(sg);
-  [5,8,12].forEach(function(s){var b=mkb(sg,s+'x',function(){setSpeed(s);});spBtns.push({b:b,s:s});});setSpeed(speed);
+  [[8,'Normal'],[14,'Fast']].forEach(function(a){var s=a[0],b=mkb(sg,a[1],function(){setSpeed(s);});spBtns.push({b:b,s:s});});setSpeed(speed);
   // dock: trim
   var tr=document.getElementById('trimrow');lab(tr,'⚖ Trim');trimSl=document.createElement('input');trimSl.type='range';trimSl.min=-20;trimSl.max=20;trimSl.value=0;trimSl.style.flex='1';
   trimSl.oninput=function(){setTrimG(+trimSl.value);};tr.appendChild(trimSl);trimLbl=lab(tr,'0 g');mkb(tr,'Trim to neutral (T)',doAutoTrim);
@@ -534,7 +534,7 @@ function hullBar(){bar.appendChild(el('Ballast piston '));hullSl=document.create
 var trT=0;function sampleGame(){trT+=0.02;if(trT>0.25){trT=0;trail.push([G.x,G.E.y[0]]);if(trail.length>160)trail.shift();}}
 if(MODE==='lab'||MODE==='replay')cv.height=680;
 if(MODE==='lab'){var cs=document.querySelectorAll('#pad .card');cs[1].style.display='none';cs[2].style.display='none';document.getElementById('trimrow').style.display='none';}
-if(MODE==='game'){speed=5;gameBar();startLevel(1,true);showTitle();}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=840;hullBar();}
+if(MODE==='game'){speed=8;gameBar();startLevel(1,true);showTitle();}else if(MODE==='hull'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=840;hullBar();}
 else if(MODE==='hangar'){document.getElementById('pad').style.display='none';document.querySelector('.hint').style.display='none';cv.width=1100;cv.height=620;}else if(MODE==='replay')replayInit();else labBar();
 requestAnimationFrame(frame);cv.focus();
 window.__dbg={keys:keys,get G(){return G;},get E(){return E;},setSpeed:setSpeed,startLevel:startLevel};
