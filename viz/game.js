@@ -4,25 +4,36 @@
   var SEABED = 60, HIT_R = 1.2, PW = 4, VC = 1.0, SHARK_R = 3.4, SONAR_C = 14, SONAR_RANGE = 45, VENT_TOP = 20;
   var RHO = 1025;
 
-  function mk(gap, sp, cs, robo) {
+  function mk(gap, sp, cs, robo, x0) {
     var g = [], i;
     for (i = 0; i < cs.length; i++)
-      g.push({ x: 25 + i * sp, c: cs[i], gap: gap, robo: (robo && robo.idx.indexOf(i) >= 0) ? { amp: robo.amp, per: robo.per + (i % 3) * 0.7, ph: i * 1.3 } : null });
+      g.push({ x: (x0 || 25) + i * sp, c: cs[i], gap: gap, robo: (robo && robo.idx.indexOf(i) >= 0) ? { amp: robo.amp, per: robo.per + (i % 3) * 0.7, ph: i * 1.3 } : null });
     return g;
   }
+  function J(list) { return list.map(function (a, i) { return { x: a[0], z0: a[1], amp: a[2] || 3.5, per: 5 + (i % 3), ph: i * 0.9, r: 2.2 }; }); }
   function jellies() {
     var z0 = [22, 38, 28, 44, 20, 34, 46, 26, 40, 30], a = [], i;
     for (i = 0; i < z0.length; i++) a.push({ x: 40 + i * 22, z0: z0[i], amp: 3.5, per: 5 + (i % 3), ph: i * 0.9, r: 2.2 });
     return a;
   }
   var LEVELS = [
-    { name: 'Shallow Reef', tag: 'Easy', tip: 'Learn the piston: gentle shifts between wide gates.', budget: 150, gates: mk(24, 30, [34, 22, 36, 24, 38, 26, 34]), jellies: [], vents: [], shark: null, dark: false },
-    { name: 'Kelp Canyon', tag: 'Medium', tip: 'Robotic spikes pulse out of some gates. Stay centered!', budget: 150, gates: mk(18, 32, [34, 22, 34, 24, 36, 26, 34, 24], { idx: [2, 4, 6], amp: 3, per: 6 }), jellies: [], vents: [], shark: null, dark: false },
-    { name: 'Abyss Run', tag: 'Hard', tip: 'Narrow gates with fast robotic spikes. Plan early.', budget: 150, gates: mk(14, 34, [32, 22, 32, 22, 34, 24, 32, 24, 30], { idx: [1, 3, 5, 7], amp: 2.5, per: 5 }), jellies: [], vents: [], shark: null, dark: false },
-    { name: 'Jelly Garden', tag: 'Tricky', tip: 'Dodge stinging jellyfish; hot vents push you up.', budget: 190, gates: mk(22, 45, [30, 18, 42, 20, 40]), jellies: jellies(), vents: [{ x0: 70, x1: 92, F: 0.18 }, { x0: 140, x1: 165, F: 0.18 }, { x0: 190, x1: 210, F: 0.18 }], shark: null, dark: false },
-    { name: 'Midnight Sonar', tag: 'Expert', tip: 'Pitch black. PING the sonar to see the gates.', budget: 120, gates: mk(16, 32, [34, 26, 34, 24, 34, 26, 34, 26], { idx: [1, 3, 4, 6], amp: 3, per: 5 }), jellies: [], vents: [], shark: null, dark: true },
-    { name: 'Shark Chase', tag: 'Boss', tip: 'A whale shark hunts you. Boost away, then dodge its lunge!', budget: 130, gates: mk(28, 38, [30, 34, 26, 34, 30, 26, 32]), jellies: [], vents: [], shark: { v: 0.35 }, dark: false }
+    { name: 'Training Pool', tag: 'Tutorial', tut: true, tip: 'Follow the on-screen steps to learn every control.', budget: 400, gates: mk(32, 32, [30, 30, 30], null, 50), jellies: [], vents: [], shark: null, dark: false },
+    { name: 'Shallow Reef', tag: 'Easy', tip: 'Wind through the reef. Grab pearls for bonus points.', budget: 240, gates: mk(17, 26, [34, 25, 35, 26, 36, 27, 35, 25, 34, 28]), jellies: J([[64, 16], [142, 44], [220, 15]]), vents: [], shark: null, dark: false },
+    { name: 'Kelp Canyon', tag: 'Medium', tip: 'Robotic spikes pulse out of some gates. Stay centered!', budget: 240, gates: mk(15, 26, [32, 24, 32, 25, 33, 25, 32, 24, 33, 26], { idx: [1, 3, 5, 7, 9], amp: 2.8, per: 6 }), jellies: J([[70, 14], [150, 46]]), vents: [], shark: null, dark: false },
+    { name: 'Abyss Run', tag: 'Hard', tip: 'Narrow gates with fast robotic spikes. Plan early.', budget: 220, gates: mk(13, 26, [32, 25, 32, 24, 33, 26, 32, 25, 32, 25, 30], { idx: [1, 2, 4, 5, 7, 8, 10], amp: 2.4, per: 5 }), jellies: [], vents: [], shark: null, dark: false },
+    { name: 'Jelly Garden', tag: 'Tricky', tip: 'Dodge stinging jellyfish; hot vents push you up.', budget: 260, gates: mk(22, 45, [30, 18, 42, 20, 40]), jellies: jellies(), vents: [{ x0: 70, x1: 92, F: 0.18 }, { x0: 140, x1: 165, F: 0.18 }, { x0: 190, x1: 210, F: 0.18 }], shark: null, dark: false },
+    { name: 'Midnight Sonar', tag: 'Expert', tip: 'Pitch black. PING the sonar to see the gates.', budget: 150, gates: mk(16, 32, [34, 26, 34, 24, 34, 26, 34, 26], { idx: [1, 3, 4, 6], amp: 3, per: 5 }), jellies: [], vents: [], shark: null, dark: true },
+    { name: 'Shark Chase', tag: 'Boss', tip: 'A whale shark hunts you. Boost away, then dodge its lunge!', budget: 160, gates: mk(28, 38, [30, 34, 26, 34, 30, 26, 32]), jellies: [], vents: [], shark: { v: 0.35 }, dark: false }
   ];
+  /* pearls: one in every gate gap, one on the glide path between gates */
+  LEVELS.forEach(function (L) {
+    var gs = L.gates, pr = [], i;
+    for (i = 0; i < gs.length; i++) {
+      pr.push({ x: gs[i].x + PW / 2, z: gs[i].c, v: 10 });
+      if (i + 1 < gs.length) pr.push({ x: (gs[i].x + gs[i + 1].x) / 2 + PW / 2, z: (gs[i].c + gs[i + 1].c) / 2, v: 5 });
+    }
+    L.pearls = pr;
+  });
   LEVELS.forEach(function (L) { L.endX = L.gates[L.gates.length - 1].x + 40 + (L.jellies.length ? 40 : 0); L.z0 = L.gates[0].c; });
 
   function edges(g, t) {
@@ -43,7 +54,7 @@
     this.thr = { hx: 0, vz: 0, Tx: 0, Tz: 0 }; this.inVent = false; this.flash = 0;
     this.sonar = { t0: -99, x0: 0, z0: 0, echoes: [], seen: {} }; this.lastPing = -99;
     this.shark = L.shark ? { x: -34, z: L.z0, state: 'chase', timer: 0, lockZ: L.z0, v: 1.2 } : null;
-    this.passed = 0;
+    this.passed = 0; this.pearls = this.L.pearls.map(function (p) { return { x: p.x, z: p.z, v: p.v, got: false }; }); this.score = 0; this.combo = 0; this.popups = [];
   };
   Game.prototype.energy = function () { return this.E.y[4] + this.Eth + this.pen; };
   Game.prototype.setTrim = function (kg) { this.trim = kg; this.E.setTrim(kg); };
@@ -80,7 +91,7 @@
     // horizontal motion relative to the current
     var urel = this.vx - VC, mx = p.mEff;
     this.vx += (Tx - 0.5 * RHO * p.CdAx * urel * Math.abs(urel)) / mx * dt;
-    this.x += this.vx * dt; this.t += dt;
+    this.x += this.vx * dt; this.t += dt; if (inp.freezeX) this.x -= this.vx * dt;
     var z = E.y[0];
     // shark
     if (this.shark) this.stepShark(dt);
@@ -101,6 +112,9 @@
       o = L.jellies[i];
       if (this.sting_cd <= 0 && Math.hypot(this.x - o.x, z - jellyPos(o, this.t)) < o.r + HIT_R * 0.8) { this.pen += 8; this.stings++; this.stun = 1.5; this.sting_cd = 1.2; this.flash = 0.6; }
     }
+    for (i = 0; i < this.pearls.length; i++) { o = this.pearls[i];
+      if (!o.got && Math.hypot(this.x - o.x, z - o.z) < 2.0) { o.got = true; this.combo++; this.score += o.v * Math.min(3, this.combo); this.popups.push({ x: o.x, z: o.z, t: this.t, txt: '+' + (o.v * Math.min(3, this.combo)) }); }
+      else if (!o.got && this.x > o.x + 3) { o.got = true; o.missed = true; this.combo = 0; } }
     if (z + HIT_R > SEABED) { this.out = 'crashed'; this.why = 'hit the seabed'; return; }
     if (z - HIT_R < 0) { this.out = 'crashed'; this.why = 'broke the surface'; return; }
     if (this.energy() > L.budget) { this.out = 'depleted'; this.why = 'ran out of battery'; return; }
@@ -153,6 +167,7 @@
     if (this.out !== 'won') return 0;
     var e = this.energy(); return e < this.L.budget * 0.6 ? 3 : (e < this.L.budget * 0.85 ? 2 : 1);
   };
+  Game.prototype.pearlCount = function () { var n = 0; this.pearls.forEach(function (p) { if (p.got && !p.missed) n++; }); return n; };
   Game.prototype.nextGate = function () { for (var i = 0; i < this.L.gates.length; i++) if (this.x < this.L.gates[i].x + PW + HIT_R) return this.L.gates[i]; return null; };
   Game.prototype.forces = function () {
     var s = this.E.snap(), p = this.p, urel = this.vx - VC, hd = 0.5 * RHO * p.CdAx * urel * Math.abs(urel);

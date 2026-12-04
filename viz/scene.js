@@ -155,6 +155,18 @@
     txt(ctx, 'trim ' + (G.trim * 1000 >= 0 ? '+' : '') + (G.trim * 1000).toFixed(0) + ' g   neutral piston ' + (G.p.dVn * 1e6).toFixed(1) + ' cm³', cx, y + h - 10, 10.5, COL.dim, 'center');
   };
 
+  S.pearl = function (ctx, x, y, r, t, ph) {
+    var gl = 0.6 + 0.4 * Math.sin(t * 3 + ph), g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
+    g.addColorStop(0, 'rgba(255,240,255,' + 0.55 * gl + ')'); g.addColorStop(1, 'rgba(255,200,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, 2 * PI); ctx.fill();
+    var p = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); p.addColorStop(0, '#ffffff'); p.addColorStop(0.6, '#f6dff5'); p.addColorStop(1, '#c9a5e8');
+    ctx.fillStyle = p; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2; ctx.stroke();
+  };
+  S.ghost = function (ctx, x, y, r, t) {
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.setLineDash([5, 4]); ctx.strokeStyle = '#b9a6ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * PI); ctx.stroke(); ctx.setLineDash([]);
+    var g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r); g.addColorStop(0, 'rgba(220,210,255,0.9)'); g.addColorStop(1, 'rgba(120,100,230,0.5)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = '#1b1440'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.1, r * 0.12, 0, 2 * PI); ctx.arc(x + r * 0.3, y - r * 0.1, r * 0.12, 0, 2 * PI); ctx.fill();
+    ctx.restore(); D.bubble(ctx, 'AI pilot', x, y - r - 10, 12.5, '#cdbfff', 'center');
+  };
   root.AUVScene = S;
   if (typeof module !== 'undefined' && module.exports) module.exports = S;
 })(typeof window !== 'undefined' ? window : this);

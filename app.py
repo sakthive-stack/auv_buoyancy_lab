@@ -459,8 +459,9 @@ if not DS["reachable"]:
 with tabs[0]:
     st.markdown("**Pilot the AUV through the rock gates.** The sub moves forward by itself. **You control depth only with the piston**: "
                 "extend it (\u2191 / W) to displace more water and rise, retract it (\u2193 / S) to sink, SPACE returns it to neutral. "
-                "Click the game once so it receives your keyboard. Your hull, spikes and gas settings from the sidebar are used.")
-    embed("game", 1170)
+                "Click the game once so it receives your keyboard. New here? Start with the **Tutorial** level (or the \u2753 How to play button). "
+                "Collect pearls for combo points and race the **AI ghost** for the lowest energy use. Your hull, spikes, gas and paint settings are used.")
+    embed("game", 1210)
     st.caption(f"Your vehicle: terminal speed {DS['sink_speed']:.2f} m/s sinking and {DS['rise_speed']:.2f} m/s rising with the piston fully "
                f"in/out. Spike drag area is {DS['spike_cda_cm2']:.2f} cm\u00b2 against {DS['hull_cda_cm2']:.2f} cm\u00b2 for the bare hull. "
                "Gates are scaled up for play (the real vehicle is 7 cm); the levels with a green check can be completed by an autopilot with your vehicle.")
@@ -468,7 +469,7 @@ with tabs[0]:
 with tabs[1]:
     st.markdown("**Live lab:** fly the vehicle yourself or switch on the depth-hold controller. Watch the water pressure rise with depth, "
                 "the gas compress in the cylinder, buoyancy follow the displaced-water volume, and the P\u2013V point move with the piston.")
-    embed("lab", 815)
+    embed("lab", 850)
 
 # ============================================================ MISSION & ANALYSIS
 with tabs[2]:
